@@ -69,11 +69,16 @@ test('expense totals preserve currencies and exclude cancellations, deleted rows
   assert.deepEqual(expenseTotals(rows), { KRW: { paid: 100, planned: 200, income: 50 }, USD: { paid: 0.3, planned: 0, income: 0 } });
 });
 import { checklistChanges, createSharedChecklist } from '../src/sharedChecklist.ts';
-import { dayPackingKits, loadPacking, packingCategories, packingItems, packingOwners, packingStorageKey } from '../src/data/packing.ts';
+import { dayPackingKits, loadPacking, packingCategories, packingItems, packingOwners, packingRows, packingStorageKey } from '../src/data/packing.ts';
 
 test('packing checks are separate from reservations and preserve only known boolean choices', () => {
   const ids = packingItems.map(item => item.id);
   assert.equal(new Set(ids).size, ids.length);
+  assert.equal(packingRows.length, 54);
+  assert.deepEqual(packingRows.flatMap(row => row.checks.map(check => check.id)).sort(), [...ids].sort());
+  const coatRow = packingRows.filter(row => row.title === '겨울용 패딩');
+  assert.equal(coatRow.length, 1);
+  assert.deepEqual(coatRow[0].checks.map(check => check.id), ['pack-groom-down', 'pack-bride-down']);
   assert.ok(ids.length < 100, 'one packing save must fit the existing RPC limit');
   assert.ok(ids.every(id => id.startsWith('pack-') && !tasks.some(task => task.id === id)));
   for (const item of packingItems) {

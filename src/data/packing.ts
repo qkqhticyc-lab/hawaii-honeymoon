@@ -71,6 +71,18 @@ export const packingItems: PackingItem[] = [
   ...common.map(({ key, ...item }) => ({ ...item, owner: 'common' as const, id: `pack-common-${key}` })),
   ...(['groom', 'bride'] as const).flatMap(owner => personal.map(({ key, ...item }) => ({ ...item, owner, id: `pack-${owner}-${key}` }))),
 ];
+// Merge display rows while retaining the original per-person persistence IDs.
+export type PackingRow = Omit<PackingItem, 'id' | 'owner'> & { id: string; checks: Pick<PackingItem, 'id' | 'owner'>[] };
+export const packingRows: PackingRow[] = (() => {
+  const rows = new Map<string, PackingRow>();
+  for (const { id, owner, ...item } of packingItems) {
+    const key = `${item.category}:${item.title}`;
+    const row = rows.get(key);
+    if (row) row.checks.push({ id, owner });
+    else rows.set(key, { ...item, id, checks: [{ id, owner }] });
+  }
+  return [...rows.values()];
+})();
 export function loadPacking(raw: string | null): Record<string, boolean> {
   const result = Object.fromEntries(packingItems.map(item => [item.id, false]));
   if (!raw) return result;

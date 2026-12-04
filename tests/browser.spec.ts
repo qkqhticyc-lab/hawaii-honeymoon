@@ -29,11 +29,16 @@ test('all days and views render without horizontal overflow or JavaScript errors
   expect(errors).toEqual([]);
 });
 
-test('packing separates both travelers, retains drafts through navigation and saves across reload', async ({ page }) => {
+test('packing combines matching items with independent traveler checks and saves across reload', async ({ page }) => {
   await page.goto('./#view=packing&date=2026-12-14');
   await expect(page.getByRole('heading', { name: '바다부터 산 정상까지, 우리 짐싸기' })).toBeVisible();
   const groom = page.getByRole('checkbox', { name: '신랑 · 겨울용 패딩', exact: true });
   const bride = page.getByRole('checkbox', { name: '신부 · 겨울용 패딩', exact: true });
+  const coatRow = page.locator('.packing-row').filter({ has: groom });
+  await expect(coatRow).toHaveCount(1);
+  await expect(coatRow.getByRole('checkbox')).toHaveCount(2);
+  await expect(coatRow.getByRole('heading', { name: '겨울용 패딩', exact: true })).toHaveCount(1);
+  await expect(page.getByRole('checkbox', { name: '공용 · 달러 현금·소액권', exact: true })).toHaveCount(1);
   await groom.check();
   await expect(bride).not.toBeChecked();
   await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: /날짜별 일정/ }).click();
@@ -44,19 +49,25 @@ test('packing separates both travelers, retains drafts through navigation and sa
   await page.reload();
   await expect(groom).toBeChecked();
   await expect(bride).not.toBeChecked();
-  await page.getByRole('button', { name: '신부', exact: true }).click();
-  await expect(groom).toHaveCount(0);
-  await expect(bride).toBeVisible();
   await page.getByLabel('준비물 검색').fill('겨울용 패딩');
   await expect(page.locator('.packing-row')).toHaveCount(1);
+  await expect(groom).toBeVisible();
+  await expect(bride).toBeVisible();
   await page.getByLabel('준비 상태').selectOption('done');
   await expect(page.locator('.packing-row')).toHaveCount(0);
   await expect(page.getByText('선택한 조건에 맞는 준비물이 없어요. 필터를 바꿔보세요.')).toBeVisible();
+  await page.getByLabel('준비 상태').selectOption('todo');
+  await expect(coatRow).toBeVisible();
+  await bride.check();
+  await expect(coatRow).toHaveCount(0);
+  await page.getByLabel('준비 상태').selectOption('done');
+  await expect(coatRow).toBeVisible();
   await page.getByRole('button', { name: '필터 초기화', exact: true }).click();
   await groom.uncheck();
   await page.getByRole('button', { name: '짐싸기 저장', exact: true }).click();
   await page.reload();
   await expect(groom).not.toBeChecked();
+  await expect(bride).toBeChecked();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
