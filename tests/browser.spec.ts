@@ -38,6 +38,7 @@ test('packing combines matching items with independent traveler checks and saves
   await expect(coatRow).toHaveCount(1);
   await expect(coatRow.getByRole('checkbox')).toHaveCount(2);
   await expect(coatRow.getByRole('heading', { name: '겨울용 패딩', exact: true })).toHaveCount(1);
+  expect(await coatRow.evaluate(element => getComputedStyle(element).display)).toBe('grid');
   await expect(page.getByRole('checkbox', { name: '공용 · 달러 현금·소액권', exact: true })).toHaveCount(1);
   await groom.check();
   await expect(bride).not.toBeChecked();
@@ -58,7 +59,7 @@ test('packing combines matching items with independent traveler checks and saves
   await expect(page.getByText('선택한 조건에 맞는 준비물이 없어요. 필터를 바꿔보세요.')).toBeVisible();
   await page.getByLabel('준비 상태').selectOption('todo');
   await expect(coatRow).toBeVisible();
-  await bride.check();
+  await bride.click();
   await expect(coatRow).toHaveCount(0);
   await page.getByLabel('준비 상태').selectOption('done');
   await expect(coatRow).toBeVisible();
