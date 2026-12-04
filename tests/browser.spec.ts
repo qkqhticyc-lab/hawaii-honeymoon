@@ -47,7 +47,7 @@ test('packing separates both travelers, retains drafts through navigation and sa
   await page.getByRole('button', { name: '신부', exact: true }).click();
   await expect(groom).toHaveCount(0);
   await expect(bride).toBeVisible();
-  await page.getByLabel('준비물 검색').fill('패딩');
+  await page.getByLabel('준비물 검색').fill('겨울용 패딩');
   await expect(page.locator('.packing-row')).toHaveCount(1);
   await page.getByLabel('준비 상태').selectOption('done');
   await expect(page.locator('.packing-row')).toHaveCount(0);
