@@ -69,6 +69,41 @@ test('expense totals preserve currencies and exclude cancellations, deleted rows
   assert.deepEqual(expenseTotals(rows), { KRW: { paid: 100, planned: 200, income: 50 }, USD: { paid: 0.3, planned: 0, income: 0 } });
 });
 import { checklistChanges, createSharedChecklist } from '../src/sharedChecklist.ts';
+import { dayPackingKits, loadPacking, packingCategories, packingItems, packingOwners, packingStorageKey } from '../src/data/packing.ts';
+
+test('packing checks are separate from reservations and preserve only known boolean choices', () => {
+  const ids = packingItems.map(item => item.id);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.ok(ids.length < 100, 'one packing save must fit the existing RPC limit');
+  assert.ok(ids.every(id => id.startsWith('pack-') && !tasks.some(task => task.id === id)));
+  for (const item of packingItems) {
+    assert.ok(item.owner in packingOwners);
+    assert.ok(packingCategories.includes(item.category));
+    assert.ok(item.quantity && item.note);
+  }
+  assert.notEqual(packingStorageKey, STORAGE_KEY);
+  const id = 'pack-groom-down';
+  const loaded = loadPacking(JSON.stringify({ [id]: true, 'pack-bride-down': 'true', photo: true, unknown: true }));
+  assert.equal(loaded[id], true);
+  assert.equal(loaded['pack-bride-down'], false);
+  assert.equal(loaded.photo, undefined);
+  for (const raw of ['broken', 'null', '[]']) assert.equal(Object.values(loadPacking(raw)).some(Boolean), false);
+  assert.deepEqual(dayPackingKits('2026-12-14').map(kit => kit.id), ['mountain']);
+  assert.deepEqual(dayPackingKits('2026-12-23').map(kit => kit.id), ['water', 'photo']);
+  assert.deepEqual(dayPackingKits('2026-12-24').map(kit => kit.id), ['walk', 'photo']);
+  assert.equal(readLocation('#view=packing&date=2026-12-23').view, 'packing');
+});
+
+test('packing shared writes retain independent travelers and ignore reservation rows', async t => {
+  const ids = ['pack-groom-down', 'pack-bride-down'];
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json([
+    { task_id: ids[0], checked: true }, { task_id: ids[1], checked: false }, { task_id: 'photo', checked: true },
+  ]));
+  const packing = createSharedChecklist({ url: 'https://example.test', publishableKey: 'test' }, ids);
+  assert.deepEqual(await packing.save({ [ids[0]]: true }), { [ids[0]]: true, [ids[1]]: false });
+  const request = fetch.mock.calls[0].arguments[1] as RequestInit;
+  assert.deepEqual(JSON.parse(request.body as string).changes, [{ task_id: ids[0], checked: true }]);
+});
 
 test('shared checklist saves only changed checks and keeps the server state of other items', async t => {
   const saved = { photo: true, sim: false, taxi: false };
