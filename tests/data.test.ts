@@ -1,3 +1,4 @@
+import { dayWeatherRegions, forecastForDay, parseWeather, weatherUrl } from '../src/weather.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { days, flights, places, stays, tasks, transport } from '../src/data/trip.ts';
@@ -416,4 +417,37 @@ test('Diamond Head ticket confirms the corrected slot and preserves transport un
   assert.equal(tasks.find(task => task.id === 'diamond-head-entry')!.done, true);
   assert.ok(!JSON.stringify(day).includes('입장권 2인 미예약'));
   assert.match(day.routes[0].note!, /주차 포함/);
+});
+
+test('weather regions follow local flight dates, group nearby stops, and keep summit elevations separate', () => {
+  const regions = (date: number) => dayWeatherRegions(days.find(d => d.date === `2026-12-${date}`)!);
+  assert.deepEqual(regions(12).map(r => r.id), ['icn', 'hnl', 'ogg', 'grand']);
+  assert.deepEqual(regions(13).map(r => r.id), ['grand']);
+  assert.deepEqual(regions(18).map(r => r.id), ['kona', 'visitor', 'summit']);
+  assert.deepEqual(regions(18).map(r => r.elevation), [undefined, 2804, 4205]);
+  assert.ok(regions(15).some(r => r.id === 'molokini' && r.sea));
+  assert.ok(regions(23).some(r => r.id === 'photo'));
+  assert.ok(regions(24).some(r => r.id === 'diamondPark'));
+  assert.deepEqual(regions(25).map(r => r.id), ['kalai', 'hnl']);
+  assert.deepEqual(regions(26).map(r => r.id), ['icn']);
+  assert.equal(regions(26)[0].timezone, 'Asia/Seoul');
+  for (const day of days) assert.ok(dayWeatherRegions(day).length > 0, day.date);
+  const params = new URL(weatherUrl(regions(18).find(r => r.id === 'summit')!)).searchParams;
+  assert.equal(params.get('elevation'), '4205');
+  assert.equal(params.get('timezone'), 'Pacific/Honolulu');
+  assert.equal(params.get('forecast_days'), '16');
+});
+
+test('weather forecast selects the local calendar day at three-hour intervals and never fills missing data', () => {
+  const time = Array.from({ length: 24 }, (_, i) => `2026-12-14T${String(i).padStart(2, '0')}:00`);
+  const data = parseWeather({ current: { time: '2026-12-08T22:00', temperature_2m: 0 }, hourly: {time, temperature_2m: time.map((_, i) => i - 5), precipitation_probability: [0, null] } });
+  const day = forecastForDay(data, '2026-12-14');
+  assert.deepEqual(day.slots.map(p => p.time.slice(11)), ['00:00','03:00','06:00','09:00','12:00','15:00','18:00','21:00']);
+  assert.equal(data.current.temperature_2m, 0);
+  assert.equal(day.slots[0].precipitation_probability, 0);
+  assert.equal(day.slots[1].precipitation_probability, null);
+  assert.equal(day.min, -5);
+  assert.equal(day.max, 18);
+  assert.deepEqual(forecastForDay(data, '2026-12-25'), {slots: [], min: null, max: null});
+  assert.throws(() => parseWeather({ error: true }));
 });

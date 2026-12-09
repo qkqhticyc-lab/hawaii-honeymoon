@@ -1,7 +1,17 @@
 import { test, expect, type Page } from '@playwright/test';
 
+// Predictable weather provider response, with a different temperature for high elevations.
+function weatherFixture(url: string) {
+  const params = new URL(url).searchParams;
+  const temperature = params.has('elevation') && Number(params.get('elevation')) > 2000 ? -2 : 27;
+  const time = Array.from({ length: 16 * 24 }, (_, i) => new Date(Date.UTC(2026, 11, 8, i)).toISOString().slice(0,16));
+  const point = { temperature_2m: temperature, apparent_temperature: temperature - 2, weather_code: 2, wind_speed_10m: 5, wind_gusts_10m: 9, cloud_cover: 25, is_day: 1, precipitation_probability: 10 };
+  return { current: { time: '2026-12-08T22:00', ...point }, hourly: { time, ...Object.fromEntries(Object.entries(point).map(([key, value]) => [key, time.map(() => value)])) } };
+}
+
 // Test map behavior against local geographic data, independent of a public tile server.
 test.beforeEach(async ({ page }) => {
+  await page.route('https://api.open-meteo.com/v1/forecast?**', route => route.fulfill({ json: weatherFixture(route.request().url()) }));
   await page.route('https://tile.openstreetmap.org/**', route => route.abort());
   await page.route('https://open.er-api.com/v6/latest/USD', route => route.fulfill({ json: { result: 'success', base_code: 'USD', rates: { KRW: 1500 }, time_last_update_unix: Math.floor(Date.now() / 1000), time_next_update_unix: Math.floor(Date.now() / 1000) + 86400 } }));
 });
@@ -709,3 +719,36 @@ test('USD remains visible during quote failure and refresh updates parenthesized
   await expect(page.locator('.expense-table .amount')).toContainText('(약 ₩30,375)');
 });
 
+
+
+test('weather changes with date and region, distinguishes unavailable dates, and can retry', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-09T08:00:00Z'));
+  const panel = page.locator('.weather-panel');
+  await page.goto('./#view=daily&date=2026-12-14');
+  await expect(panel.locator('.weather-detail-head')).toContainText('할레아칼라 정상');
+  await expect(panel.locator('.weather-current-main')).toContainText('-2°C');
+  await expect(panel.locator('.weather-hour')).toHaveCount(8);
+  await expect(panel.locator('.weather-hour time').last()).toHaveText('21:00');
+  await expect(panel.locator('.weather-forecast-head')).toContainText('12/14 방문일 예보');
+  await panel.getByRole('button', { name: /와일레아 · 리조트/ }).click();
+  await expect(panel.locator('.weather-current-main')).toContainText('27°C');
+  await page.goto('./#view=daily&date=2026-12-23');
+  await expect(panel.locator('.weather-detail-head')).toContainText('하나우마베이');
+  await panel.getByRole('button', { name: /카카아코/ }).click();
+  await expect(panel.locator('.weather-hour')).toHaveCount(8);
+  await expect(panel.locator('.weather-forecast-head')).toContainText('12/23 방문일 예보');
+  await page.goto('./#view=daily&date=2026-12-24');
+  await expect(panel.locator('.weather-detail-head')).toContainText('다이아몬드헤드');
+  await expect(panel.getByText('아직 해당 날짜의 예보가 제공되지 않아요.', { exact: false })).toBeVisible();
+  await expect(panel.locator('.weather-hour')).toHaveCount(0);
+  await page.route('https://api.open-meteo.com/v1/forecast?**', route => route.abort());
+  await page.goto('./#view=daily&date=2026-12-26');
+  await expect(panel.locator('.weather-detail-head')).toContainText('인천공항');
+  await expect(panel.locator('.weather-detail-head')).toContainText('한국시간 KST');
+  await expect(panel.getByText('날씨를 갱신하지 못했어요.', { exact: false })).toBeVisible();
+  await page.unroute('https://api.open-meteo.com/v1/forecast?**');
+  await page.route('https://api.open-meteo.com/v1/forecast?**', route => route.fulfill({ json: weatherFixture(route.request().url()) }));
+  await panel.getByRole('button', {name:'날씨 새로고침'}).click();
+  await expect(panel.locator('.weather-current-main')).toContainText('27°C');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

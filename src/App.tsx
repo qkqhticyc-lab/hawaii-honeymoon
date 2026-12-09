@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { days, flights, flightNotice, places, stays, tasks, transport, type Flight, type Place, type PlaceId, type Status } from './data/trip';
 import { dateLabel, directionUrl, flightLocal, loadChecklist, locationHash, mapUrl, milestones, nightStay, readLocation, STORAGE_KEY, todayInHawaii, views, weekday, type View } from './lib';
 import DayMap from './DayMap';
+import DayWeather from './DayWeather';
 import { PrivateGate } from './PrivateAccess';
 import Expenses from './Expenses';
 import DocumentLibrary from './DocumentLibrary';
@@ -135,6 +136,7 @@ export default function App() {
         {location.view === 'daily' && <>
           <section className="date-panel" aria-label="여행 날짜 선택"><div className="section-line"><h2>하루씩, 천천히</h2><button className="text-button" onClick={() => navigate('daily', days.some(d => d.date === todayInHawaii()) ? todayInHawaii() : days[0].date)}>여행 {days.some(d => d.date === todayInHawaii()) ? '오늘' : '첫날'} ↗</button></div><div className="date-strip">{days.map((d, i) => <button ref={d.date === day.date ? selectedDate : undefined} className={`date-button ${d.date === day.date ? 'selected' : ''} ${i === 5 || i === 9 || i === 13 ? 'travel-date' : ''}`} key={d.date} onClick={() => navigate('daily', d.date)} aria-pressed={d.date === day.date} aria-label={`${dateLabel(d.date)} ${d.island}`}><span>{weekday(d.date)}</span><strong>{d.date.slice(-2)}</strong><span className="date-dot" aria-hidden="true" /></button>)}</div><div className="date-legend"><span>12월 · 각 장소의 현지시간 기준</span><span><i /> 섬 이동·귀국 출발</span></div></section>
           <div className="day-heading"><div><p className="eyebrow coral">DAY {String(index + 1).padStart(2, '0')} <span> / </span> {day.island}</p><h2>{day.title}</h2><p>{dateLabel(day.date, true)} · {day.intro}</p></div><button className="secondary-button share-button" onClick={share}>링크 복사 ↗</button></div><p className="sr-only" role="status">{copyMessage}</p>{copyMessage && <p className="copy-feedback" aria-hidden="true">{copyMessage}</p>}
+          <DayWeather key={`weather-${day.date}`} day={day} />
           <DayMap key={day.date} day={day} />
           <div className="daily-grid"><div className="schedule-column">
             {day.alert && <div className="notice"><span className="notice-icon" aria-hidden="true">!</span><p>{day.alert}</p></div>}
