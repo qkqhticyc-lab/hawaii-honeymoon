@@ -6,7 +6,8 @@ function weatherFixture(url: string) {
   const temperature = params.has('elevation') && Number(params.get('elevation')) > 2000 ? -2 : 27;
   const time = Array.from({ length: 16 * 24 }, (_, i) => new Date(Date.UTC(2026, 11, 8, i)).toISOString().slice(0,16));
   const point = { temperature_2m: temperature, apparent_temperature: temperature - 2, weather_code: 2, wind_speed_10m: 5, wind_gusts_10m: 9, cloud_cover: 25, is_day: 1, precipitation_probability: 10 };
-  return { current: { time: '2026-12-08T22:00', ...point }, hourly: { time, ...Object.fromEntries(Object.entries(point).map(([key, value]) => [key, time.map(() => value)])) } };
+  const date = time.filter(t=>t.endsWith('T00:00')).map(t=>t.slice(0,10));
+  return { daily: {time:date, sunrise:date.map(d=>`${d}T06:55`), sunset:date.map(d=>`${d}T17:48`)}, current: { time: '2026-12-08T22:00', ...point }, hourly: { time, ...Object.fromEntries(Object.entries(point).map(([key, value]) => [key, time.map(() => value)])) } };
 }
 
 // Test map behavior against local geographic data, independent of a public tile server.
@@ -27,7 +28,7 @@ test('all days and views render without horizontal overflow or JavaScript errors
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await expect(page.locator('.timeline > li').first()).toBeVisible();
   }
-  for (const view of ['overview', 'bookings', 'prepare', 'expenses']) {
+  for (const view of ['overview', 'bookings', 'prepare', 'discover', 'expenses']) {
     await page.goto(`./#view=${view}&date=2026-12-24`);
     await expect(page.locator('nav [aria-current="page"]')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -43,7 +44,7 @@ test('retired packing links redirect to daily guidance for the same date', async
   await page.goto('./#view=packing&date=2026-12-14');
   await expect(page).toHaveURL(/view=daily&date=2026-12-14/);
   const nav = page.getByRole('navigation', { name: '주 메뉴' });
-  await expect(nav.getByRole('link')).toHaveCount(5);
+  await expect(nav.getByRole('link')).toHaveCount(6);
   await expect(nav.getByRole('link', { name: /짐싸기/ })).toHaveCount(0);
   await expect(nav.getByRole('link', { name: /날짜별 일정/ })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('region', { name: '오늘 챙길 준비물' })).toContainText('보온 내의');
@@ -709,4 +710,67 @@ test('weather changes with date and region, distinguishes unavailable dates, and
   await panel.getByRole('button', {name:'날씨 새로고침'}).click();
   await expect(panel.locator('.weather-current-main')).toContainText('27°C');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+
+test('day summary shows correct next pickup with countdown, shortcuts, filtered reservation access and local sunrise', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-23T15:45:00-10:00'));
+  await page.goto('./#view=daily&date=2026-12-23');
+  const card = page.getByRole('region', {name:'오늘의 여행 요약'});
+  await expect(card).toContainText('15:45');
+  await expect(card).toContainText('커플 선셋 스냅 · 카라이 픽업');
+  await expect(card).toContainText('1시간 후');
+  await expect(card.getByRole('link', {name:'길찾기 ↗'})).toHaveAttribute('href', /google.com\/maps\/dir/);
+  await expect(page.getByLabel('방문일 일출·일몰')).toContainText('06:55');
+  await expect(page.getByLabel('방문일 일출·일몰')).toContainText('17:48');
+  await card.getByRole('link',{name:'예약확인서 ↗',exact:true}).click();
+  await expect(page).toHaveURL(/docs=activity%3Aphoto/);
+  await expect(page.locator('#booking-documents .private-gate')).toBeVisible();
+  await expect(page.locator('.document-library')).toHaveCount(0);
+  await page.goto('./#view=daily&date=2026-12-23');
+  await card.getByRole('link',{name:'맛집·쇼핑 ↗'}).click();
+  await expect(page.getByRole('heading',{name:'오아후 추천 후보'})).toBeVisible();
+  await expect(page.locator('.discover-place')).toHaveCount(8);
+  await page.getByRole('button',{name:'마우이',exact:true}).click();
+  await page.getByRole('button',{name:'쇼핑·장보기',exact:true}).click();
+  await expect(page.locator('.discover-place')).toHaveCount(2);
+  await page.getByRole('searchbox',{name:'장소·메뉴 검색'}).fill('Costco');
+  await expect(page.locator('.discover-place')).toHaveCount(1);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test('quick expense uses selected date and USD and retries the same payment without duplicate rows', async ({page}) => {
+  await mockPrivateSession(page,true);
+  const rows: Record<string,unknown>[]=[];
+  const submitted: Record<string,unknown>[]=[];
+  let failRead=true;
+  await page.route('**/rest/v1/travel_expenses**',async route=>{
+    const req=route.request(), url=new URL(req.url());
+    if(req.method()==='POST'){
+      const payload=req.postDataJSON(); submitted.push(payload);
+      if(rows.some(row=>row.id===payload.id)) return route.fulfill({status:409,json:{code:'23505',message:'Already saved'}});
+      rows.push({...payload,revision:1,deleted_at:null});
+      return route.fulfill({status:503,json:{message:'Response lost'}});
+    }
+    if(url.searchParams.has('id')){
+      if(failRead){failRead=false;return route.fulfill({status:503,json:{message:'Network error'}});}
+      return route.fulfill({json:rows.find(row=>`eq.${row.id}`===url.searchParams.get('id'))});
+    }
+    return route.fulfill({json:rows});
+  });
+  await page.goto('./#view=expenses&date=2026-12-23');
+  const form=page.getByRole('region',{name:'현지 경비 간편 입력'});
+  await expect(form.getByLabel('간편 결제일')).toHaveValue('2026-12-23');
+  await expect(form.getByLabel('간편 통화')).toHaveValue('USD');
+  await form.getByLabel('간편 항목명').fill('포케');
+  await form.getByLabel('간편 금액').fill('24.50');
+  await form.getByLabel('간편 결제수단').selectOption('현지 현금');
+  await form.getByRole('button',{name:'경비 저장',exact:true}).click();
+  await expect(form.getByRole('alert')).toContainText('저장 결과를 확인하지 못했어요');
+  await form.getByRole('button',{name:'다시 저장 확인',exact:true}).click();
+  await expect(form.getByRole('status')).toContainText('경비를 저장했어요');
+  await expect(page.locator('.expense-table tbody tr')).toHaveCount(1);
+  expect(submitted[0].id).toBe(submitted[1].id);
+  expect(rows[0]).toMatchObject({subcategory:'포케',currency:'USD',amount:24.5,payment_date:'2026-12-23',payment_plan:'현지 현금',status:'결제 완료'});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });

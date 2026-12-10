@@ -451,3 +451,40 @@ test('weather forecast selects the local calendar day at three-hour intervals an
   assert.deepEqual(forecastForDay(data, '2026-12-25'), {slots: [], min: null, max: null});
   assert.throws(() => parseWeather({ error: true }));
 });
+
+
+import { nextEvent, eventBookingKey, timedEvents, countdown, bookingHref } from '../src/today.ts';
+import { discoverPlaces, discoverIslandFor } from '../src/data/discover.ts';
+
+test('next schedule uses flight instants, local day and appointment windows without inventing times', () => {
+  const date = (n: number) => days.find(day => day.date === `2026-12-${n}`)!;
+  const first = nextEvent(date(12), new Date('2026-12-12T20:30:00+09:00'));
+  assert.equal(first.item?.event.flightId, 'KE053');
+  assert.equal(first.item?.place, 'icn');
+  assert.equal(countdown(first.item!.start, new Date('2026-12-12T20:30:00+09:00')), '20분 후');
+  assert.equal(nextEvent(date(12), new Date('2026-12-12T10:00:00-10:00')).item?.event.flightId, 'AS1096');
+  assert.match(nextEvent(date(14), new Date('2026-12-14T02:30:00-10:00')).item!.event.title, /호텔 출발/);
+  assert.equal(nextEvent(date(14), new Date('2026-12-14T04:05:00-10:00')).item?.window, true);
+  assert.equal(nextEvent(date(23), new Date('2026-12-23T13:10:00-10:00')).item?.event.title, '커플 선셋 스냅 · 카라이 픽업');
+  assert.equal(nextEvent(date(23), new Date('2026-12-24T02:00:00-10:00')).kind, 'past');
+  assert.equal(nextEvent(date(26), new Date('2026-12-26T20:00:00+09:00')).item?.zone, 'Asia/Seoul');
+  const snap = timedEvents(date(23)).find(item => item.event.title.includes('선셋 스냅'))!;
+  assert.equal(eventBookingKey(snap.event, date(23)), 'activity:photo');
+  assert.equal(bookingHref(date(23).date, 'activity:photo'), '#view=bookings&date=2026-12-23&docs=activity%3Aphoto');
+});
+
+test('sun times are parsed by requested local date and missing values stay missing', () => {
+  const result = parseWeather({current:{time:'2026-12-14T06:00'},hourly:{time:['2026-12-14T06:00']},daily:{time:['2026-12-14','2026-12-15'],sunrise:['2026-12-14T06:55','2026-12-13T06:53'],sunset:['2026-12-14T17:46',null]}});
+  assert.deepEqual(result.daily,[{date:'2026-12-14',sunrise:'2026-12-14T06:55',sunset:'2026-12-14T17:46'},{date:'2026-12-15',sunrise:null,sunset:null}]);
+  const region = dayWeatherRegions(days[2])[0];
+  assert.equal(new URL(weatherUrl(region)).searchParams.get('daily'),'sunrise,sunset');
+});
+
+test('optional food and shopping list covers all three islands with unique map and official links', () => {
+  assert.equal(new Set(discoverPlaces.map(p=>p.id)).size,discoverPlaces.length);
+  for(const date of ['2026-12-12','2026-12-18','2026-12-23']) {
+    const list=discoverPlaces.filter(p=>p.island===discoverIslandFor(date));
+    assert.ok(list.some(p=>p.kind==='맛집') && list.some(p=>p.kind==='쇼핑·장보기'));
+    assert.ok(list.every(p=>p.query && p.website.startsWith('https://')));
+  }
+});

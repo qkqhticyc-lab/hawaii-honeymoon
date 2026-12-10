@@ -44,6 +44,7 @@ export default function DayWeather({ day }: { day: Day }) {
   const state = region ? states[region.id] : undefined;
   const data = state?.data;
   const current = data?.current;
+  const sun = data?.daily.find(d => d.date === day.date);
   const forecast = data ? forecastForDay(data, day.date) : undefined;
   const weather = current ? condition(current.weather_code, current.is_day) : undefined;
   const ahead = region ? Math.round((Date.parse(`${day.date}T00:00Z`) - Date.parse(`${localDate(new Date(), region.timezone)}T00:00Z`)) / 86400000) : 0;
@@ -68,6 +69,9 @@ export default function DayWeather({ day }: { day: Day }) {
     </div>
     <div className="weather-detail" aria-live="polite">
       <div className="weather-detail-head"><h4>{region.name}{region.elevation !== undefined && <span> · {region.elevation.toLocaleString('ko-KR')}m</span>}</h4><span>{zoneLabel(region)}</span></div>
+      <div className="sun-times" aria-label="방문일 일출·일몰"><div className="sun-time"><span aria-hidden="true">↗</span><div><small>일출 · {day.date.slice(5).replace('-', '/')}</small><strong>{sun?.sunrise ? sun.sunrise.slice(11,16) : '—'}</strong></div></div><div className="sun-time"><span aria-hidden="true">↘</span><div><small>일몰 · {day.date.slice(5).replace('-', '/')}</small><strong>{sun?.sunset ? sun.sunset.slice(11,16) : '—'}</strong></div></div></div>
+      {!sun?.sunrise && !sun?.sunset && <p className="weather-hint">{state?.loading ? '일출·일몰 시각 확인 중…' : '선택한 날짜의 일출·일몰 정보가 없어요.'}</p>}
+      {sun && <p className="weather-hint">선택 지역의 천문 계산 시각 · {zoneLabel(region)}. 산 정상 고도·지형·구름에 따라 실제 해가 보이는 시각은 달라질 수 있어요.</p>}
       {current && weather && <div className="weather-current">
         <div className="weather-current-main"><span className="weather-icon" aria-hidden="true">{weather.icon}</span><div><small>{state?.error ? '마지막 수신 날씨' : '현재 날씨'}</small><strong>{celsius(current.temperature_2m)}</strong><p>{weather.label}</p></div></div>
         <dl className="weather-metrics"><div><dt>체감</dt><dd>{celsius(current.apparent_temperature)}</dd></div><div><dt>풍속</dt><dd>{metric(current.wind_speed_10m, ' m/s')}</dd></div><div><dt>돌풍</dt><dd>{metric(current.wind_gusts_10m, ' m/s')}</dd></div><div><dt>구름</dt><dd>{metric(current.cloud_cover, '%')}</dd></div></dl>

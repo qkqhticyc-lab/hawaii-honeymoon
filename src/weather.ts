@@ -67,21 +67,21 @@ const hourlyFields = [...currentFields, 'precipitation_probability'] as const;
 type CurrentField = typeof currentFields[number];
 type HourlyField = typeof hourlyFields[number];
 export type WeatherPoint = { time: string } & Record<CurrentField, number | null> & { precipitation_probability?: number | null };
-export type WeatherData = { current: WeatherPoint; hourly: WeatherPoint[]; receivedAt: number };
+export type WeatherData = { current: WeatherPoint; hourly: WeatherPoint[]; daily: { date: string; sunrise: string | null; sunset: string | null }[]; receivedAt: number };
 export const WEATHER_TTL = 15 * 60_000;
 const cache = new Map<PlaceId, WeatherData>();
 const pending = new Map<PlaceId, Promise<WeatherData>>();
 export const cachedWeather = (id: PlaceId) => cache.get(id);
 export function weatherUrl(region: WeatherRegion) {
   const params = new URLSearchParams({ latitude: String(region.lat), longitude: String(region.lng), timezone: region.timezone,
-    current: currentFields.join(','), hourly: hourlyFields.join(','), forecast_days: '16', temperature_unit: 'celsius', wind_speed_unit: 'ms',
+    current: currentFields.join(','), hourly: hourlyFields.join(','), daily: 'sunrise,sunset', forecast_days: '16', temperature_unit: 'celsius', wind_speed_unit: 'ms',
     ...(region.elevation !== undefined ? { elevation: String(region.elevation) } : {}), ...(region.sea ? { cell_selection: 'sea', elevation: '0' } : {}) });
   return `https://api.open-meteo.com/v1/forecast?${params}`;
 }
 const finite = (n: unknown): number | null => typeof n === 'number' && Number.isFinite(n) ? n : null;
 const validTime = (t: unknown): t is string => typeof t === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(t);
 export function parseWeather(raw: unknown, receivedAt = Date.now()): WeatherData {
-  const value = raw as { current?: {time?: unknown} & Partial<Record<CurrentField, unknown>>; hourly?: {time?: unknown[]} & Partial<Record<HourlyField, unknown[]>> } | null;
+  const value = raw as { current?: {time?: unknown} & Partial<Record<CurrentField, unknown>>; hourly?: {time?: unknown[]} & Partial<Record<HourlyField, unknown[]>>; daily?: { time?: unknown[]; sunrise?: unknown[]; sunset?: unknown[] } } | null;
   if (!validTime(value?.current?.time) || !Array.isArray(value?.hourly?.time) || !value.hourly.time.length) throw new Error('Invalid weather response');
   const current = { time: value.current.time } as WeatherPoint;
   for (const field of currentFields) current[field] = finite(value.current[field]);
@@ -92,7 +92,12 @@ export function parseWeather(raw: unknown, receivedAt = Date.now()): WeatherData
     return [point];
   });
   if (!hourly.length) throw new Error('No hourly weather data');
-  return { current, hourly, receivedAt };
+  const daily = Array.isArray(value.daily?.time) ? value.daily.time.flatMap((date, i) => {
+    if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return [];
+    const sunrise = value.daily?.sunrise?.[i], sunset = value.daily?.sunset?.[i];
+    return [{ date, sunrise: validTime(sunrise) && sunrise.startsWith(date) ? sunrise : null, sunset: validTime(sunset) && sunset.startsWith(date) ? sunset : null }];
+  }) : [];
+  return { current, hourly, daily, receivedAt };
 }
 export function fetchWeather(region: WeatherRegion, force = false): Promise<WeatherData> {
   const inFlight = pending.get(region.id);

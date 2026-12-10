@@ -3,6 +3,7 @@ import { expenseTotals, money, paymentPlan, paymentPlans, usdPaymentTotals, priv
 import { krwEquivalent, useUsdKrwRate, type UsdKrwRate } from './exchangeRate';
 import { useExpenseAutosave } from './useExpenseAutosave';
 import ExpenseGridRow from './ExpenseGridRow';
+import QuickExpense from './QuickExpense';
 
 function ExpenseAmount({ amount, currency, rate }: { amount: number; currency: 'KRW' | 'USD'; rate: UsdKrwRate | null }) {
   return <>{money(amount, currency)}{currency === 'USD' && <small className="converted-amount"> ({rate ? `약 ${money(Math.round(amount * rate.value), 'KRW')}` : '환율 확인 필요'})</small>}</>;
@@ -10,7 +11,7 @@ function ExpenseAmount({ amount, currency, rate }: { amount: number; currency: '
 
 const empty: ExpenseInput = { category: '', subcategory: '', vendor: '', direction: '지출', amount: null, currency: 'KRW', payer: '', payment_method: '', payment_date: '', payment_plan: '확인 필요', status: '예정', memo: '', sort_order: 1000 };
 
-export default function Expenses() {
+export default function Expenses({ date }: { date: string }) {
   const fx = useUsdKrwRate();
   const [rows, setRows] = useState<Expense[]>([]);
   const [loading, setLoading] = useState(true);
@@ -54,6 +55,20 @@ export default function Expenses() {
     }
     setBusy(false);
   }
+  async function addQuick(input: ExpenseInput, id: string): Promise<boolean> {
+    if (busy || loading) return false;
+    setBusy(true); setError(''); setMessage('');
+    try {
+      let result = await privateTravel.from('travel_expenses').insert({ ...input, id, sort_order: Math.max(0, ...rows.map(row => row.sort_order)) + 1 }).select().abortSignal(AbortSignal.timeout(15000)).single();
+      if (result.error) result = await privateTravel.from('travel_expenses').select('*').eq('id', id).is('deleted_at', null).abortSignal(AbortSignal.timeout(15000)).single();
+      if (result.error || !result.data) return false;
+      const row = result.data as Expense;
+      setRows(previous => [...previous.filter(item => item.id !== row.id), row]);
+      setFilter('전체'); setPlanFilter('전체'); setSearch('');
+      return true;
+    } catch { return false; }
+    finally { setBusy(false); }
+  }
   async function remove(id: string) {
     if (busy || grid.states[id]?.status === 'saving') return;
     const row = rows.find(item => item.id === id);
@@ -79,6 +94,7 @@ export default function Expenses() {
   const visible = displayRows.filter(row => row.id === focusedRow || (filter === '전체' || row.status === filter) && (planFilter === '전체' || paymentPlan(row) === planFilter) && `${row.category} ${row.subcategory} ${row.vendor} ${row.payer} ${row.memo} ${paymentPlan(row)}`.toLowerCase().includes(search.toLowerCase()));
   const payers = [...new Set(displayRows.filter(row => row.status === '결제 완료' && row.direction === '지출' && row.payer).map(row => row.payer))];
   return <div className="expenses">
+    <QuickExpense key={date} date={date} payers={payerOptions} busy={busy || loading} onSave={addQuick} />
     <div className="expense-summary">{hasUsd && <section className="paper-card total-budget" aria-label="전체 경비 원화 환산"><span className="eyebrow">총 예상 경비 · 원화 환산</span><h3>{budget === null ? '환율 확인 필요' : `약 ${money(budget, 'KRW')}`}</h3><p>원화 금액과 달러의 참고 환산액을 합산합니다.</p></section>}{(['KRW', 'USD'] as const).filter(currency => currency === 'KRW' || displayRows.some(row => row.currency === currency)).map(currency => <section className="paper-card" key={currency} aria-label={`${currency} 경비 합계`}>
       <span className="eyebrow">{currency}</span><h3><ExpenseAmount amount={totals[currency].paid + totals[currency].planned} currency={currency} rate={fx.rate} /></h3>
       <dl><div><dt>결제 완료</dt><dd><ExpenseAmount amount={totals[currency].paid} currency={currency} rate={fx.rate} /></dd></div><div><dt>예정 지출</dt><dd><ExpenseAmount amount={totals[currency].planned} currency={currency} rate={fx.rate} /></dd></div>{totals[currency].income > 0 && <div><dt>수입</dt><dd><ExpenseAmount amount={totals[currency].income} currency={currency} rate={fx.rate} /></dd></div>}</dl>

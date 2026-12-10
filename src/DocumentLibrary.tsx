@@ -13,9 +13,9 @@ export const bookingGroups = [
   { id: 'activity:diamond', label: '입장권 · 다이아몬드헤드' }, { id: 'other', label: '기타 여행 자료' },
 ];
 
-export default function DocumentLibrary() {
+export default function DocumentLibrary({ initialFilter = 'all' }: { initialFilter?: string }) {
   const [documents, setDocuments] = useState<TravelDocument[]>([]);
-  const [filter, setFilter] = useState('all');
+  const [filter, setFilter] = useState(() => bookingGroups.some(group => group.id === initialFilter) ? initialFilter : 'all');
   const [bookingKey, setBookingKey] = useState(bookingGroups[0].id);
   const [title, setTitle] = useState('');
   const [file, setFile] = useState<File | null>(null);
