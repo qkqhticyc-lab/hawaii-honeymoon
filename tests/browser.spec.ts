@@ -753,7 +753,9 @@ test('quick expense uses selected date and USD and retries the same payment with
       return route.fulfill({status:503,json:{message:'Response lost'}});
     }
     if(url.searchParams.has('id')){
-      if(failRead){failRead=false;return route.fulfill({status:503,json:{message:'Network error'}});}
+      // 503 is automatically retried by the Supabase GET client; use a
+      // non-retryable error to test the explicit retry path.
+      if(failRead){failRead=false;return route.fulfill({status:500,json:{message:'Read failed'}});}
       return route.fulfill({json:rows.find(row=>`eq.${row.id}`===url.searchParams.get('id'))});
     }
     return route.fulfill({json:rows});
