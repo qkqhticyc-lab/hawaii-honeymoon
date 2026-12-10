@@ -27,7 +27,7 @@ test('all days and views render without horizontal overflow or JavaScript errors
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await expect(page.locator('.timeline > li').first()).toBeVisible();
   }
-  for (const view of ['overview', 'bookings', 'prepare', 'packing', 'expenses']) {
+  for (const view of ['overview', 'bookings', 'prepare', 'expenses']) {
     await page.goto(`./#view=${view}&date=2026-12-24`);
     await expect(page.locator('nav [aria-current="page"]')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -39,60 +39,18 @@ test('all days and views render without horizontal overflow or JavaScript errors
   expect(errors).toEqual([]);
 });
 
-test('packing combines matching items with independent traveler checks and saves across reload', async ({ page }) => {
+test('retired packing links redirect to daily guidance for the same date', async ({ page }) => {
   await page.goto('./#view=packing&date=2026-12-14');
-  await expect(page.getByRole('heading', { name: '바다부터 산 정상까지, 우리 짐싸기' })).toBeVisible();
-  const groom = page.getByRole('checkbox', { name: '신랑 · 겨울용 패딩', exact: true });
-  const bride = page.getByRole('checkbox', { name: '신부 · 겨울용 패딩', exact: true });
-  const coatRow = page.locator('.packing-row').filter({ has: groom });
-  await expect(coatRow).toHaveCount(1);
-  await expect(coatRow.getByRole('checkbox')).toHaveCount(2);
-  await expect(coatRow.getByRole('heading', { name: '겨울용 패딩', exact: true })).toHaveCount(1);
-  expect(await coatRow.evaluate(element => getComputedStyle(element).display)).toBe('grid');
-  await expect(page.getByRole('checkbox', { name: '공용 · 달러 현금·소액권', exact: true })).toHaveCount(1);
-  await groom.check();
-  await expect(bride).not.toBeChecked();
-  await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: /날짜별 일정/ }).click();
+  await expect(page).toHaveURL(/view=daily&date=2026-12-14/);
+  const nav = page.getByRole('navigation', { name: '주 메뉴' });
+  await expect(nav.getByRole('link')).toHaveCount(5);
+  await expect(nav.getByRole('link', { name: /짐싸기/ })).toHaveCount(0);
+  await expect(nav.getByRole('link', { name: /날짜별 일정/ })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('region', { name: '오늘 챙길 준비물' })).toContainText('보온 내의');
-  await page.getByRole('link', { name: '짐싸기 목록 열기' }).click();
-  await expect(groom).toBeChecked();
-  await page.getByRole('button', { name: '짐싸기 저장', exact: true }).click();
-  await page.reload();
-  await expect(groom).toBeChecked();
-  await expect(bride).not.toBeChecked();
-  await page.getByLabel('준비물 검색').fill('겨울용 패딩');
-  await expect(page.locator('.packing-row')).toHaveCount(1);
-  await expect(groom).toBeVisible();
-  await expect(bride).toBeVisible();
-  await page.getByLabel('준비 상태').selectOption('done');
-  await expect(page.locator('.packing-row')).toHaveCount(0);
-  await expect(page.getByText('선택한 조건에 맞는 준비물이 없어요. 필터를 바꿔보세요.')).toBeVisible();
-  await page.getByLabel('준비 상태').selectOption('todo');
-  await expect(coatRow).toBeVisible();
-  await bride.click();
-  await expect(coatRow).toHaveCount(0);
-  await page.getByLabel('준비 상태').selectOption('done');
-  await expect(coatRow).toBeVisible();
-  await page.getByRole('button', { name: '필터 초기화', exact: true }).click();
-  await groom.uncheck();
-  await page.getByRole('button', { name: '짐싸기 저장', exact: true }).click();
-  await page.reload();
-  await expect(groom).not.toBeChecked();
-  await expect(bride).toBeChecked();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-});
-
-test('packing save failures keep drafts and allow retry', async ({ page }) => {
-  await page.addInitScript(() => { Storage.prototype.setItem = () => { throw new Error('Storage unavailable'); }; });
+  await expect(page.getByRole('link', { name: '짐싸기 목록 열기' })).toHaveCount(0);
   await page.goto('./#view=packing&date=2026-12-23');
-  const item = page.getByRole('checkbox', { name: '공용 · 미네랄 자외선차단제·립밤', exact: true });
-  await item.check();
-  await page.getByRole('button', { name: '짐싸기 저장', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('짐싸기 저장에 실패');
-  await expect(item).toBeChecked();
-  await expect(page.getByRole('button', { name: '짐싸기 저장', exact: true })).toBeEnabled();
-  await page.getByRole('button', { name: '짐싸기 변경 취소', exact: true }).click();
-  await expect(item).not.toBeChecked();
+  await expect(page).toHaveURL(/view=daily&date=2026-12-23/);
+  await expect(page.getByRole('region', { name: '오늘 챙길 준비물' })).toContainText('스노클링');
 });
 
 test('date selection persists through reload and history, with correct accommodation', async ({ page }) => {

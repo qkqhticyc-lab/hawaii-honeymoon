@@ -8,7 +8,7 @@ import Expenses from './Expenses';
 import DocumentLibrary from './DocumentLibrary';
 import { checklistChanges, createSharedChecklist, type Checks } from './sharedChecklist';
 import { sharedChecklistConfig } from './sharedChecklistConfig';
-import PackingChecklist, { PackingDayCard } from './PackingChecklist';
+import { PackingDayCard } from './PackingChecklist';
 
 const statusClass: Record<Status, string> = { '확정': 'confirmed', '계획': 'planned', '선택': 'optional', '확인 필요': 'pending' };
 const sharedChecklist = sharedChecklistConfig && createSharedChecklist(sharedChecklistConfig, tasks.map(t => t.id));
@@ -48,9 +48,14 @@ export default function App() {
   const changedCount = Object.keys(changes).length;
   const navigate = (view: View, date = day.date) => { window.location.hash = locationHash(date, view); };
   useEffect(() => {
-    const change = () => setLocation(readLocation(window.location.hash));
+    const change = () => {
+      const next = readLocation(window.location.hash);
+      const view = new URLSearchParams(window.location.hash.slice(1)).get('view');
+      if (!window.location.hash || view === 'packing') window.history.replaceState(null, '', locationHash(next.date, next.view));
+      setLocation(next);
+    };
     window.addEventListener('hashchange', change);
-    if (!window.location.hash) window.history.replaceState(null, '', locationHash(location.date, location.view));
+    change();
     return () => window.removeEventListener('hashchange', change);
   }, []);
   useEffect(() => {
@@ -157,7 +162,6 @@ export default function App() {
             <div className="save-actions">{changedCount > 0 && <button className="secondary-button" disabled={saving} onClick={discardChecklistChanges}>변경 취소</button>}<button className="primary-button" disabled={changedCount === 0 || !sharedReady || saving} onClick={saveChecklist}>{saving ? '저장 중…' : '체크 내용 저장'}</button></div>
           </div>
           {sharedReadError && <p role="status" className="notice">공유 목록의 최신 상태를 불러오지 못했어요. 연결이 돌아오면 다시 확인할게요.</p>}{storageError && <p role="alert" className="notice">{sharedChecklist ? '공유 목록에 저장하지 못했어요. 체크한 내용은 화면에 남아 있으니 연결을 확인한 뒤 다시 저장해주세요.' : '저장하지 못했어요. 브라우저 저장소를 사용할 수 없습니다. 변경 내용은 아직 이 화면에 남아 있으니 저장소 설정을 확인한 뒤 다시 저장해주세요.'}</p>}<div className="filter-row" aria-label="준비 항목 필터">{([{ id: 'all', label: '전체', count: tasks.length }, { id: 'todo', label: '남은 준비', count: tasks.length - completed }, { id: 'done', label: '완료', count: completed }] as const).map(f => <button key={f.id} className={filter === f.id ? 'active' : ''} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>{f.label} <span>{f.count}</span></button>)}</div><div className="checklist">{tasks.filter(t => filter === 'all' || (filter === 'done' ? checked[t.id] : !checked[t.id])).map(t => <article className={`task-row ${checked[t.id] ? 'is-done' : ''}`} key={t.id}><input id={`task-${t.id}`} type="checkbox" disabled={!sharedReady || saving} checked={checked[t.id]} onChange={event => toggleTask(t.id, event.target.checked)} /><div><label htmlFor={`task-${t.id}`}>{t.title}</label>{t.note && <p>{t.note}</p>}<div className="task-links"><a href={locationHash(t.date, 'daily')}>{t.date.slice(5).replace('-', '/')} 일정 ↗</a><MapLink id={t.place} />{t.links?.map(link => <a key={link.url} href={link.url} target="_blank" rel="noreferrer">{link.label} ↗</a>)}</div></div><span className="task-state">{checked[t.id] !== savedChecked[t.id] ? '저장 전' : checked[t.id] ? '완료' : '미완료'}</span></article>)}</div>{!tasks.some(t => filter === 'all' || (filter === 'done' ? checked[t.id] : !checked[t.id])) && <p className="empty-state">이 분류에 해당하는 준비 항목이 없어요.</p>}<p className="footnote">체크리스트 완료 표시는 준비 기록입니다. 일정의 예약 상태는 원본 데이터 기준으로 유지됩니다.</p></section>}
-        <div hidden={location.view !== 'packing'}><PackingChecklist active={location.view === 'packing'} /></div>
         {location.view === 'expenses' && <section aria-labelledby="expenses-title"><div className="view-title"><p className="eyebrow coral">TRAVEL EXPENSES</p><h2 id="expenses-title">경비 정산</h2></div><PrivateGate><Expenses /></PrivateGate></section>}
         <footer><span>OUR HAWAII HONEYMOON</span><p>예약과 계획을 구분해, 우리만의 속도로.</p><div className="status-legend">{(['확정', '계획', '선택', '확인 필요'] as Status[]).map(s => <Badge key={s} status={s} />)}</div></footer>
       </main>

@@ -97,7 +97,7 @@ test('packing checks are separate from reservations and preserve only known bool
   assert.deepEqual(dayPackingKits('2026-12-14').map(kit => kit.id), ['mountain']);
   assert.deepEqual(dayPackingKits('2026-12-23').map(kit => kit.id), ['water', 'photo']);
   assert.deepEqual(dayPackingKits('2026-12-24').map(kit => kit.id), ['walk', 'photo']);
-  assert.equal(readLocation('#view=packing&date=2026-12-23').view, 'packing');
+  assert.deepEqual(readLocation('#view=packing&date=2026-12-23'), { view: 'daily', date: '2026-12-23' });
 });
 
 test('packing shared writes retain independent travelers and ignore reservation rows', async t => {
