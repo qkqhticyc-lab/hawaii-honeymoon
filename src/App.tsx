@@ -53,16 +53,27 @@ export default function App() {
   const savedCompleted = tasks.filter(t => savedChecked[t.id]).length;
   const changedCount = Object.keys(changes).length;
   const navigate = (view: View, date = day.date) => { window.location.hash = locationHash(date, view); };
+  const showToday = () => {
+    if (window.location.hash) window.location.hash = '';
+    else setLocation(readLocation(''));
+  };
   useEffect(() => {
     const change = () => {
       const next = readLocation(window.location.hash);
       const view = new URLSearchParams(window.location.hash.slice(1)).get('view');
-      if (!window.location.hash || view === 'packing') window.history.replaceState(null, '', locationHash(next.date, next.view));
+      if (view === 'packing') window.history.replaceState(null, '', locationHash(next.date, next.view));
       setLocation(next);
     };
+    const refreshToday = () => {
+      if (!document.hidden && !window.location.hash) change();
+    };
     window.addEventListener('hashchange', change);
+    document.addEventListener('visibilitychange', refreshToday);
     change();
-    return () => window.removeEventListener('hashchange', change);
+    return () => {
+      window.removeEventListener('hashchange', change);
+      document.removeEventListener('visibilitychange', refreshToday);
+    };
   }, []);
   useEffect(() => {
     document.title = `${location.view === 'daily' ? `${dateLabel(day.date)} · ` : ''}Our Hawaii Honeymoon`;
@@ -134,7 +145,8 @@ export default function App() {
     setSaveMessage('마지막 저장 상태로 되돌렸어요.');
   }
   async function share() {
-    try { await navigator.clipboard.writeText(window.location.href); setCopyMessage('일정 링크를 복사했어요.'); } catch { setCopyMessage('주소창의 URL을 복사해 공유해주세요.'); }
+    const link = new URL(locationHash(day.date, 'daily'), window.location.href);
+    try { await navigator.clipboard.writeText(link.href); setCopyMessage('일정 링크를 복사했어요.'); } catch { setCopyMessage('날짜를 선택한 뒤 주소창의 URL을 복사해 공유해주세요.'); }
   }
   const dayTasks = tasks.filter(t => t.date === day.date && !savedChecked[t.id]);
 
@@ -146,7 +158,7 @@ export default function App() {
       <main id="main" tabIndex={-1}>
         <div className="page-heading"><div><p className="eyebrow">DECEMBER 2026 / OUR TRAVEL NOTES</p><h1>Our Hawaii <em>Honeymoon</em></h1><p className="heading-description">마우이의 아침부터 와이키키의 저녁까지, 함께하는 13박.</p></div><div className="trip-stamp" aria-label="성인 2명, 3개 섬, 13박"><strong>13</strong><span>NIGHTS · 2 OF US</span></div></div>
         {location.view === 'daily' && <>
-          <section className="date-panel" aria-label="여행 날짜 선택"><div className="section-line"><h2>하루씩, 천천히</h2><button className="text-button" onClick={() => navigate('daily', days.some(d => d.date === todayInHawaii()) ? todayInHawaii() : days[0].date)}>여행 {days.some(d => d.date === todayInHawaii()) ? '오늘' : '첫날'} ↗</button></div><div className="date-strip">{days.map((d, i) => <button ref={d.date === day.date ? selectedDate : undefined} className={`date-button ${d.date === day.date ? 'selected' : ''} ${i === 5 || i === 9 || i === 13 ? 'travel-date' : ''}`} key={d.date} onClick={() => navigate('daily', d.date)} aria-pressed={d.date === day.date} aria-label={`${dateLabel(d.date)} ${d.island}`}><span>{weekday(d.date)}</span><strong>{d.date.slice(-2)}</strong><span className="date-dot" aria-hidden="true" /></button>)}</div><div className="date-legend"><span>12월 · 각 장소의 현지시간 기준</span><span><i /> 섬 이동·귀국 출발</span></div></section>
+          <section className="date-panel" aria-label="여행 날짜 선택"><div className="section-line"><h2>하루씩, 천천히</h2><button className="text-button" onClick={showToday}>여행 {days.some(d => d.date === todayInHawaii()) ? '오늘' : '첫날'} ↗</button></div><div className="date-strip">{days.map((d, i) => <button ref={d.date === day.date ? selectedDate : undefined} className={`date-button ${d.date === day.date ? 'selected' : ''} ${i === 5 || i === 9 || i === 13 ? 'travel-date' : ''}`} key={d.date} onClick={() => navigate('daily', d.date)} aria-pressed={d.date === day.date} aria-label={`${dateLabel(d.date)} ${d.island}`}><span>{weekday(d.date)}</span><strong>{d.date.slice(-2)}</strong><span className="date-dot" aria-hidden="true" /></button>)}</div><div className="date-legend"><span>12월 · 각 장소의 현지시간 기준</span><span><i /> 섬 이동·귀국 출발</span></div></section>
           <div className="day-heading"><div><p className="eyebrow coral">DAY {String(index + 1).padStart(2, '0')} <span> / </span> {day.island}</p><h2>{day.title}</h2><p>{dateLabel(day.date, true)} · {day.intro}</p></div><button className="secondary-button share-button" onClick={share}>링크 복사 ↗</button></div><p className="sr-only" role="status">{copyMessage}</p>{copyMessage && <p className="copy-feedback" aria-hidden="true">{copyMessage}</p>}
           <TodayCard day={day} jump={jump} />
           <DayWeather key={`weather-${day.date}`} day={day} />
