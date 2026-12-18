@@ -776,3 +776,51 @@ test('quick expense uses selected date and USD and retries the same payment with
   expect(rows[0]).toMatchObject({subcategory:'포케',currency:'USD',amount:24.5,payment_date:'2026-12-23',payment_plan:'현지 현금',status:'결제 완료'});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+test('posted card won replaces only its own estimate and survives rate changes and reload', async ({ page }) => {
+  await mockPrivateSession(page, true);
+  const card = { id: 'card', category: '식비', subcategory: '저녁', vendor: '', direction: '지출', amount: 100, currency: 'USD', payer: 'A', payment_method: '카드', payment_plan: '현지 카드', payment_date: '2026-12-18', status: '결제 완료', memo: '', sort_order: 1, revision: 1, deleted_at: null, posted_krw: null as number | null };
+  const cash = { ...card, id: 'cash', payment_plan: '현지 현금', amount: 10, payer: 'B' };
+  const won = { ...card, id: 'won', currency: 'KRW', amount: 5000 };
+  await page.route('**/rest/v1/travel_expenses**', route => {
+    const request = route.request();
+    if (request.method() === 'GET') return route.fulfill({ json: [card, cash, won] });
+    Object.assign(card, request.postDataJSON(), { revision: card.revision + 1 });
+    return route.fulfill({ json: card });
+  });
+  await page.goto('./#view=expenses&date=2026-12-18');
+  const input = page.getByLabel('매입 원화', { exact: true });
+  const total = page.locator('.total-budget h3');
+  await expect(input).toHaveCount(1);
+  await expect(total).toHaveText('약 ₩170,000');
+  await input.fill('147,025');
+  await input.press('Enter');
+  await expect(page.locator('.posted-rate')).toHaveText('1 USD = 1,470.25원');
+  await expect(total).toHaveText('약 ₩167,025');
+  await expect(page.locator('.payer-summary')).toContainText('₩147,025');
+  await expect(page.locator('.grid-savebar')).toContainText('모든 변경 저장 완료');
+  expect(card).toMatchObject({ amount: 100, currency: 'USD', posted_krw: 147025 });
+  await page.reload();
+  await expect(input).toHaveValue('147,025');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.route('https://open.er-api.com/v6/latest/USD', route => route.fulfill({ json: { result: 'success', base_code: 'USD', rates: { KRW: 1600 }, time_last_update_unix: 1780000000, time_next_update_unix: 1780086400 } }));
+  await page.getByRole('button', { name: '환율 새로고침', exact: true }).click();
+  await expect(total).toHaveText('약 ₩168,025');
+  await input.fill('');
+  await input.press('Enter');
+  await expect(total).toHaveText('약 ₩181,000');
+  await expect.poll(() => card.posted_krw).toBeNull();
+});
+
+test('fully posted expenses show an exact total without a reference rate', async ({ page }) => {
+  await mockPrivateSession(page, true);
+  await page.route('https://open.er-api.com/v6/latest/USD', route => route.abort());
+  const row = { category: '교통', subcategory: '택시', vendor: '', direction: '지출', amount: 24.5, currency: 'USD', payer: 'A', payment_method: '카드', payment_plan: '사전·온라인 결제', payment_date: '2026-12-18', status: '결제 완료', memo: '', sort_order: 1, revision: 1, deleted_at: null };
+  await page.route('**/rest/v1/travel_expenses**', route => route.fulfill({ json: [
+    { ...row, id: 'posted', posted_krw: 36015 }, { ...row, id: 'won', amount: 5000, currency: 'KRW' }
+  ] }));
+  await page.goto('./#view=expenses&date=2026-12-18');
+  await expect(page.locator('.total-budget h3')).toHaveText('₩41,015');
+  await expect(page.locator('.posted-rate')).toHaveText('1 USD = 1,470원');
+  await expect(page.locator('.payer-summary')).toContainText('(₩36,015)');
+});

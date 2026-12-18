@@ -5,7 +5,7 @@ import { days, flights, places, stays, tasks, transport } from '../src/data/trip
 import { dateLabel, defaultDate, directionUrl, flightLocal, loadChecklist, mapUrl, milestones, nightStay, readLocation, STORAGE_KEY } from '../src/lib.ts';
 import { mapLocations } from '../src/data/mapLocations.ts';
 import { coordinate, mapSegments, mapStops } from '../src/mapModel.ts';
-import { expenseTotals, usdPaymentTotals, paymentPlan, type Expense } from '../src/privateTravel.ts';
+import { expenseTotals, postedTotals, usdPaymentTotals, paymentPlan, type Expense } from '../src/privateTravel.ts';
 import { krwEquivalent, parseUsdKrwRate } from '../src/exchangeRate.ts';
 import { expensePatch, parseExpenseAmount } from '../src/useExpenseAutosave.ts';
 
@@ -487,4 +487,17 @@ test('optional food and shopping list covers all three islands with unique map a
     assert.ok(list.some(p=>p.kind==='맛집') && list.some(p=>p.kind==='쇼핑·장보기'));
     assert.ok(list.every(p=>p.query && p.website.startsWith('https://')));
   }
+});
+
+test('posted card won is optional, integral and counted only for eligible USD purchases', () => {
+  const card = { amount: 10.25, currency: 'USD', direction: '지출', status: '결제 완료', payment_plan: '현지 카드', posted_krw: 15000 } as Expense;
+  assert.deepEqual(expensePatch(card, { posted_krw: '15,000' }).patch, {});
+  assert.deepEqual(expensePatch(card, { posted_krw: '15,123' }).patch, { posted_krw: 15123 });
+  assert.deepEqual(expensePatch(card, { posted_krw: '' }).patch, { posted_krw: null });
+  for (const posted_krw of ['0', '-1', '1.5', '12,34', '1e3', '10000000000000']) assert.ok(expensePatch(card, { posted_krw }).error);
+  assert.deepEqual(postedTotals([card, { ...card, payment_plan: '사전·온라인 결제' },
+    { ...card, direction: '수입' }, { ...card, status: '취소' }, { ...card, status: '예정' },
+    { ...card, amount: 0 }, { ...card, amount: null }, { ...card, posted_krw: null },
+    { ...card, deleted_at: '2026-12-18' }, { ...card, currency: 'KRW' }, { ...card, payment_plan: '현지 현금' }
+  ]), { usd: 20.5, krw: 30000 });
 });

@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { Expense } from './privateTravel';
 import type { UsdKrwRate } from './exchangeRate';
-import { money, paymentPlan, paymentPlans } from './privateTravel';
-import type { ExpenseDraft, ExpenseField, RowSaveState } from './useExpenseAutosave';
+import { canPostCard, money, paymentPlan, paymentPlans } from './privateTravel';
+import { parsePostedKrw, type ExpenseDraft, type ExpenseField, type RowSaveState } from './useExpenseAutosave';
 
 type Props = {
   row: Expense; draft: ExpenseDraft; state?: RowSaveState; rate: UsdKrwRate | null; payers: string[]; focus: boolean; disabled: boolean;
@@ -12,6 +12,9 @@ type Props = {
 const statusLabels = { saving: '저장 중…', saved: '저장 완료', pending: '저장 대기', error: '저장 실패', conflict: '변경 충돌', invalid: '입력 확인' };
 
 export default function ExpenseGridRow({ row, draft, state, rate, payers, focus, disabled, change, flush, revert, restore, remove, setFocus }: Props) {
+  const [editingKrw, setEditingKrw] = useState(false);
+  const krwInput = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => { if (editingKrw) krwInput.current?.select(); }, [editingKrw]);
   const nameInput = useRef<HTMLInputElement>(null);
   useEffect(() => { if (focus) { nameInput.current?.focus(); nameInput.current?.select(); } }, [focus]);
   function keys(event: KeyboardEvent, field: ExpenseField) {
@@ -19,12 +22,29 @@ export default function ExpenseGridRow({ row, draft, state, rate, payers, focus,
     if (event.key === 'Escape') { event.preventDefault(); revert(field); }
     if (event.key === 'Enter' && !(event.target instanceof HTMLTextAreaElement && event.shiftKey)) { event.preventDefault(); flush(); (event.target as HTMLElement).blur(); }
   }
-  const value = (field: ExpenseField) => draft[field] ?? (row[field] === null ? '' : String(row[field]));
+  const value = (field: ExpenseField) => draft[field] ?? (row[field] == null ? '' : String(row[field]));
+  const rawKrw = value('posted_krw');
+  const invalidKrw = parsePostedKrw(rawKrw) === undefined;
+  const posted = canPostCard(row) ? row.posted_krw : null;
   const input = (field: ExpenseField, label: string, limit: number) => <input aria-label={label} value={value(field)} maxLength={limit} disabled={disabled} onChange={event => change(field, event.target.value)} onBlur={flush} onKeyDown={event => keys(event, field)} />;
   return <tr data-expense-id={row.id} className={`editable-expense ${state?.status || ''}`} onFocus={() => setFocus(true)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocus(false); }}>
     <td data-label="대분류"><div className="expense-cell">{input('category', '대분류', 100)}</div></td>
     <td data-label="소분류 / 업체"><div className="expense-cell expense-description"><input ref={nameInput} aria-label="소분류 / 항목명" value={value('subcategory')} maxLength={200} disabled={disabled} onChange={event => change('subcategory', event.target.value)} onBlur={flush} onKeyDown={event => keys(event, 'subcategory')} />{input('vendor', '업체', 200)}<select aria-label="지출 / 수입" value={value('direction')} disabled={disabled} onChange={event => change('direction', event.target.value, true)}><option>지출</option><option>수입</option></select></div></td>
-    <td data-label="금액" className="amount"><div className="expense-cell"><div className="amount-editor"><select aria-label="통화" value={value('currency')} disabled={disabled} onChange={event => change('currency', event.target.value, true)}><option>KRW</option><option>USD</option></select><input aria-label="금액" type="text" inputMode="decimal" value={value('amount')} disabled={disabled} placeholder="미입력" onChange={event => change('amount', event.target.value)} onBlur={flush} onKeyDown={event => keys(event, 'amount')} /></div>{row.currency === 'USD' && row.amount !== null && <small className="converted-amount">({rate ? `약 ${money(Math.round(row.amount * rate.value), 'KRW')}` : '환율 확인 필요'})</small>}</div></td>
+    <td data-label="금액" className="amount"><div className="expense-cell"><div className="amount-editor"><select aria-label="통화" value={value('currency')} disabled={disabled} onChange={event => change('currency', event.target.value, true)}><option>KRW</option><option>USD</option></select><input aria-label="금액" type="text" inputMode="decimal" value={value('amount')} disabled={disabled} placeholder="미입력" onChange={event => change('amount', event.target.value)} onBlur={flush} onKeyDown={event => keys(event, 'amount')} /></div>
+      {(canPostCard(row) || invalidKrw) && <label className="posted-krw">매입 원화
+        <input ref={krwInput} aria-label="매입 원화" inputMode="numeric" placeholder="선택" disabled={disabled}
+          value={editingKrw || invalidKrw || !posted ? rawKrw : posted.toLocaleString('ko-KR')}
+          aria-invalid={invalidKrw} onChange={event => {
+            const text = event.target.value;
+            change('posted_krw', parsePostedKrw(text) ? text.replaceAll(',', '') : text);
+          }}
+          onFocus={() => setEditingKrw(true)} onBlur={() => { setEditingKrw(false); flush(); }}
+          onKeyDown={event => keys(event, 'posted_krw')} />
+      </label>}
+      {invalidKrw ? <small className="posted-error">1원 이상 정수로 입력해주세요.</small>
+        : posted && row.amount ? <small className="converted-amount posted-rate">1 USD = {(posted / row.amount).toLocaleString('ko-KR', { maximumFractionDigits: 2 })}원</small>
+        : row.currency === 'USD' && row.amount !== null && <small className="converted-amount">({rate ? `약 ${money(Math.round(row.amount * rate.value), 'KRW')}` : '환율 확인 필요'})</small>}
+    </div></td>
     <td data-label="결제자"><div className="expense-cell"><PayerSelect value={value('payer')} options={payers} disabled={disabled} onChange={payer => change('payer', payer, true)} /></div></td>
     <td data-label="결제구분"><div className="expense-cell"><select aria-label="결제구분" className={`payment-plan ${paymentPlan(row) === '현지 현금' ? 'cash' : ''}`} value={draft.payment_plan ?? paymentPlan(row)} disabled={disabled} onChange={event => change('payment_plan', event.target.value, true)} onKeyDown={event => keys(event, 'payment_plan')}>{paymentPlans.map(plan => <option key={plan}>{plan}</option>)}</select></div></td>
     <td data-label="결제수단"><div className="expense-cell">{input('payment_method', '결제수단', 200)}</div></td>

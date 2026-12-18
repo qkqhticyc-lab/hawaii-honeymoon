@@ -9,3 +9,9 @@
 
 /* Keep visually hidden row labels inside the scrollable table. */
 .expense-table-wrap{position:relative}
+
+.expense-cell .posted-krw{display:grid;grid-template-columns:58px minmax(0,1fr);align-items:center;padding-left:4px;border-radius:5px;background:#edf3ef;color:#315c52;font-size:11px;font-weight:500}
+.expense-cell .posted-krw input{width:100%;min-width:0;text-align:right;color:inherit;font-variant-numeric:tabular-nums}
+.expense-cell .posted-krw input::placeholder{color:#58736b}
+.expense-cell .posted-rate{color:#236051;font-weight:600}
+.expense-cell .posted-error{color:#983825}

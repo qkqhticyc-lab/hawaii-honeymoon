@@ -16,6 +16,7 @@ export type Expense = {
   direction: '지출' | '수입'; amount: number | null; currency: 'KRW' | 'USD';
   payer: string; payment_method: string; payment_date: string;
   payment_plan: PaymentPlan;
+  posted_krw?: number | null;
   status: '예정' | '결제 완료' | '취소'; memo: string; sort_order: number;
   revision: number; deleted_at: string | null;
 };
@@ -36,6 +37,22 @@ export function expenseTotals(rows: Expense[]) {
 }
 export function paymentPlan(row: Expense): PaymentPlan {
   return paymentPlans.includes(row.payment_plan) ? row.payment_plan : '확인 필요';
+}
+export function canPostCard(row: Expense) {
+  return !row.deleted_at && row.direction === '지출' && row.status === '결제 완료'
+    && row.currency === 'USD' && row.amount !== null && row.amount > 0
+    && (row.payment_plan === '현지 카드' || row.payment_plan === '사전·온라인 결제');
+}
+
+// Keep the original currency totals intact. Only the unposted balance uses the daily rate.
+export function postedTotals(rows: Expense[]) {
+  let cents = 0, krw = 0;
+  for (const row of rows) {
+    if (!canPostCard(row) || !row.posted_krw) continue;
+    cents += Math.round(Number(row.amount) * 100);
+    krw += row.posted_krw;
+  }
+  return { usd: cents / 100, krw };
 }
 export function usdPaymentTotals(rows: Expense[]) {
   const total = () => ({ amount: 0, count: 0, unknownAmounts: 0 });

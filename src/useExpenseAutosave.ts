@@ -13,6 +13,14 @@ export function parseExpenseAmount(raw: string): number | null | undefined {
   return Number(clean);
 }
 
+export function parsePostedKrw(raw: string): number | null | undefined {
+  const text = raw.trim();
+  if (!text) return null;
+  if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(text)) return undefined;
+  const amount = Number(text.replaceAll(',', ''));
+  return amount > 0 && amount <= 9999999999999 ? amount : undefined;
+}
+
 export function expensePatch(row: Expense, draft: ExpenseDraft): { patch: Partial<ExpenseInput>; error?: string } {
   const patch: Record<string, string | number | null> = {};
   for (const field of Object.keys(draft) as ExpenseField[]) {
@@ -23,13 +31,18 @@ export function expensePatch(row: Expense, draft: ExpenseDraft): { patch: Partia
       if (amount === undefined) return { patch: {}, error: '금액은 0 이상, 소수점 둘째 자리까지 입력해주세요.' };
       value = amount;
     }
+    if (field === 'posted_krw') {
+      const posted = parsePostedKrw(raw);
+      if (posted === undefined) return { patch: {}, error: '매입 원화는 1원 이상 정수로 입력하거나 비워주세요.' };
+      value = posted;
+    }
     if (field === 'subcategory') { value = raw.trim(); if (!value) return { patch: {}, error: '항목명을 입력해주세요.' }; }
     if (fieldLimits[field] && raw.length > fieldLimits[field]!) return { patch: {}, error: '입력 가능한 글자 수를 초과했습니다.' };
     if (field === 'currency' && !['KRW', 'USD'].includes(raw)) return { patch: {}, error: '통화를 선택해주세요.' };
     if (field === 'status' && !['예정', '결제 완료', '취소'].includes(raw)) return { patch: {}, error: '상태를 선택해주세요.' };
     if (field === 'direction' && !['지출', '수입'].includes(raw)) return { patch: {}, error: '지출 또는 수입을 선택해주세요.' };
     if (field === 'payment_plan' && !paymentPlans.includes(raw as Expense['payment_plan'])) return { patch: {}, error: '결제구분을 선택해주세요.' };
-    const saved = field === 'amount' && row.amount !== null ? Number(row.amount) : row[field];
+    const saved = field === 'amount' && row.amount !== null ? Number(row.amount) : row[field] ?? null;
     if (value !== saved) patch[field] = value;
   }
   return { patch: patch as Partial<ExpenseInput> };
@@ -117,7 +130,7 @@ export function useExpenseAutosave(rows: Expense[], setRows: Dispatch<SetStateAc
   }
   function revert(id: string, field: ExpenseField) {
     const row = rowsRef.current.find(item => item.id === id);
-    if (row) change(id, field, row[field] === null ? '' : String(row[field]), true);
+    if (row) change(id, field, row[field] == null ? '' : String(row[field]), true);
   }
   async function restore(id: string) {
     const { data, error } = await privateTravel.from('travel_expenses').select('*').eq('id', id).is('deleted_at', null).single();
@@ -151,10 +164,11 @@ export function useExpenseAutosave(rows: Expense[], setRows: Dispatch<SetStateAc
   const pendingCount = rows.filter(row => { const change = expensePatch(row, drafts[row.id] || {}); return change.error || Object.keys(change.patch).length || states[row.id]?.status === 'saving' || uncertain.current.has(row.id); }).length;
   const displayRows = rows.map(row => {
     const draft = drafts[row.id] || {};
-    const { amount, ...text } = draft;
+    const { amount, posted_krw, ...text } = draft;
+    const posted = posted_krw === undefined ? row.posted_krw : parsePostedKrw(posted_krw);
     const parsed = amount === undefined ? row.amount : parseExpenseAmount(amount);
     const parsedAmount = parsed === undefined ? row.amount : parsed;
-    return { ...row, ...text, amount: parsedAmount } as Expense;
+    return { ...row, ...text, posted_krw: posted === undefined ? row.posted_krw : posted, amount: parsedAmount } as Expense;
   });
   return { drafts, states, displayRows, pendingCount, savingCount: Object.values(states).filter(value => value.status === 'saving').length, change, flush: saveRow, reset, revert, restore };
 }
