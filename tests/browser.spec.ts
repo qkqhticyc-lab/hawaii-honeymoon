@@ -824,3 +824,40 @@ test('fully posted expenses show an exact total without a reference rate', async
   await expect(page.locator('.posted-rate')).toHaveText('1 USD = 1,470원');
   await expect(page.locator('.payer-summary')).toContainText('(₩36,015)');
 });
+
+test('planned USD cards accept billed won and keep the same total when marked paid', async ({ page }) => {
+  await mockPrivateSession(page, true);
+  const planned = { id: 'planned', category: '교통', subcategory: '렌터카', vendor: '', direction: '지출', amount: 20, currency: 'USD', payer: 'A', payment_method: '', payment_plan: '현지 카드', payment_date: '', status: '예정', memo: '', sort_order: 1, revision: 1, deleted_at: null, posted_krw: null as number | null };
+  const paid = { ...planned, id: 'paid', amount: 10, posted_krw: 14000, status: '결제 완료' };
+  const online = { ...planned, id: 'online', amount: 5, payment_plan: '사전·온라인 결제' };
+  await page.route('**/rest/v1/travel_expenses**', route => {
+    const req = route.request();
+    if (req.method() === 'GET') return route.fulfill({ json: [planned, paid, online] });
+    Object.assign(planned, req.postDataJSON(), { revision: planned.revision + 1 });
+    return route.fulfill({ json: planned });
+  });
+  await page.goto('./#view=expenses&date=2026-12-18');
+  const entry = page.locator('[data-expense-id="planned"]');
+  const input = entry.getByLabel('매입 원화', { exact: true });
+  const total = page.locator('.total-budget h3');
+  const summary = page.getByLabel('USD 경비 합계');
+  await expect(page.getByLabel('매입 원화', { exact: true })).toHaveCount(3);
+  await expect(total).toHaveText('약 ₩51,500');
+  await input.fill('29000');
+  await input.press('Enter');
+  await expect(entry.locator('.posted-rate')).toHaveText('1 USD = 1,450원');
+  await expect(page.locator('.payment-total.card')).toContainText('(₩29,000)');
+  await expect(summary.locator('dd').first()).toContainText('(₩14,000)');
+  await expect(summary.locator('dd').nth(1)).toContainText('(약 ₩36,500)');
+  await expect(page.locator('.payer-summary')).toContainText('(₩14,000)');
+  await expect(total).toHaveText('약 ₩50,500');
+  await expect.poll(() => planned.posted_krw).toBe(29000);
+  await page.reload();
+  await expect(input).toHaveValue('29,000');
+  await expect(entry.getByLabel('상태')).toHaveValue('예정');
+  await entry.getByLabel('상태').selectOption('결제 완료');
+  await expect(page.locator('.payer-summary')).toContainText('(₩43,000)');
+  await expect(summary.locator('dd').nth(1)).toContainText('(약 ₩7,500)');
+  await expect(total).toHaveText('약 ₩50,500');
+  await expect.poll(() => planned.status).toBe('결제 완료');
+});

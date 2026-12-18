@@ -100,6 +100,8 @@ export default function Expenses({ date }: { date: string }) {
   const payments = usdPaymentTotals(displayRows);
   const hasUsd = displayRows.some(row => row.currency === 'USD' && row.status !== '취소');
   const posted = postedTotals(displayRows);
+  const paidPosted = postedTotals(displayRows, '결제 완료');
+  const plannedPosted = postedTotals(displayRows, '예정');
   const budget = convertedKrw(totals.KRW.paid + totals.KRW.planned, totals.USD.paid + totals.USD.planned, fx.rate, posted);
   const visible = displayRows.filter(row => row.id === focusedRow || (filter === '전체' || row.status === filter) && (planFilter === '전체' || paymentPlan(row) === planFilter) && `${row.category} ${row.subcategory} ${row.vendor} ${row.payer} ${row.memo} ${paymentPlan(row)}`.toLowerCase().includes(search.toLowerCase()));
   const payers = [...new Set(displayRows.filter(row => row.status === '결제 완료' && row.direction === '지출' && row.payer).map(row => row.payer))];
@@ -107,15 +109,15 @@ export default function Expenses({ date }: { date: string }) {
     <QuickExpense key={date} date={date} payers={payerOptions} busy={busy || loading} onSave={addQuick} />
     <div className="expense-summary">{hasUsd && <section className="paper-card total-budget" aria-label="전체 경비 원화 환산"><span className="eyebrow">총 예상 경비 · 원화 환산</span><h3>{budget}</h3><p>매입 원화를 우선 반영하고 나머지 달러만 기준환율로 계산합니다.</p></section>}{(['KRW', 'USD'] as const).filter(currency => currency === 'KRW' || displayRows.some(row => row.currency === currency)).map(currency => <section className="paper-card" key={currency} aria-label={`${currency} 경비 합계`}>
       <span className="eyebrow">{currency}</span><h3><ExpenseAmount amount={totals[currency].paid + totals[currency].planned} posted={posted} currency={currency} rate={fx.rate} /></h3>
-      <dl><div><dt>결제 완료</dt><dd><ExpenseAmount amount={totals[currency].paid} posted={posted} currency={currency} rate={fx.rate} /></dd></div><div><dt>예정 지출</dt><dd><ExpenseAmount amount={totals[currency].planned} currency={currency} rate={fx.rate} /></dd></div>{totals[currency].income > 0 && <div><dt>수입</dt><dd><ExpenseAmount amount={totals[currency].income} currency={currency} rate={fx.rate} /></dd></div>}</dl>
+      <dl><div><dt>결제 완료</dt><dd><ExpenseAmount amount={totals[currency].paid} posted={paidPosted} currency={currency} rate={fx.rate} /></dd></div><div><dt>예정 지출</dt><dd><ExpenseAmount amount={totals[currency].planned} posted={plannedPosted} currency={currency} rate={fx.rate} /></dd></div>{totals[currency].income > 0 && <div><dt>수입</dt><dd><ExpenseAmount amount={totals[currency].income} currency={currency} rate={fx.rate} /></dd></div>}</dl>
     </section>)}</div>
     {!loading && !error && <section className="usd-payment-summary" aria-label="미결제 달러 결제 계획">
       <div className="usd-payment-heading"><div><span className="eyebrow">미결제 USD</span><h3>달러 결제 준비</h3></div><p>결제구분은 각 행에서 변경하면 자동 저장됩니다.</p></div>
       <div className="payment-summary-grid">{([
         ['cash', '준비할 달러 현금', '현지 현금'], ['card', '현지 카드 결제', '현지 카드'],
         ['online', '사전·온라인 결제', '사전·온라인 결제'], ['unconfirmed', '결제 확인 필요', '확인 필요'],
-      ] as const).map(([key, label]) => <div key={key} className={`payment-total ${key}`} aria-label={label}>
-        <span>{label}</span><strong><ExpenseAmount amount={payments[key].amount} currency="USD" rate={fx.rate} /></strong>
+      ] as const).map(([key, label, plan]) => <div key={key} className={`payment-total ${key}`} aria-label={label}>
+        <span>{label}</span><strong><ExpenseAmount amount={payments[key].amount} posted={postedTotals(displayRows, '예정', plan)} currency="USD" rate={fx.rate} /></strong>
         <small>{payments[key].count}건{payments[key].unknownAmounts > 0 && ` · 금액 미입력 ${payments[key].unknownAmounts}건 별도`}</small>
       </div>)}</div>
       <p className="payment-summary-note">등록된 예정 지출 중 USD만 집계합니다. 결제 완료·취소·수입은 제외하며, 확인 필요 금액은 현금 합계에 넣지 않습니다. 현지 현금은 준비 계획이며 현금 전용 여부와는 다릅니다. 별도로 등록하지 않은 팁·생활비·보증금과 금액 미입력 항목은 합계에 포함되지 않습니다.</p>
@@ -123,7 +125,7 @@ export default function Expenses({ date }: { date: string }) {
     {payers.length > 0 && <div className="payer-summary" aria-label="결제자별 지출">{payers.map(payer => {
       const items = displayRows.filter(row => row.payer === payer);
       const paid = expenseTotals(items);
-      const payerPosted = postedTotals(items);
+      const payerPosted = postedTotals(items, '결제 완료');
       return <span key={payer}><strong>{payer}</strong> {(['KRW', 'USD'] as const).filter(currency => items.some(row => row.currency === currency && row.status === '결제 완료' && row.direction === '지출')).map(currency => <span className="payer-amount" key={currency}><ExpenseAmount amount={paid[currency].paid} posted={payerPosted} currency={currency} rate={fx.rate} /></span>)}</span>;
     })}</div>}
     <div className="exchange-rate-info" aria-label="달러 원화 환율"><p>{fx.rate ? <>1 USD = {fx.rate.value.toLocaleString('ko-KR', {maximumFractionDigits: 2})}원 · {new Intl.DateTimeFormat('ko-KR', {timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'}).format(new Date(fx.rate.updatedAt))} 한국시간 기준{fx.rate.nextUpdateAt <= Date.now() && ' · 최근 저장 환율'}</> : fx.loading ? '환율을 불러오는 중입니다.' : '환율 확인이 필요합니다.'}</p><div><a href="https://www.exchangerate-api.com" target="_blank" rel="noreferrer">Rates By Exchange Rate API ↗</a><button className="text-button" disabled={fx.loading} onClick={fx.refresh}>{fx.loading ? '환율 확인 중…' : '환율 새로고침'}</button></div>{fx.error && <p role="status">환율을 갱신하지 못했습니다.{fx.rate ? ' 표시된 기준 시각의 환율로 계산합니다.' : ' 다시 시도해주세요.'}</p>}<p>카드 매입 원화를 입력하면 달러당 실제 결제 금액이 표시됩니다. 취소 항목은 합계에서 제외됩니다.</p></div>

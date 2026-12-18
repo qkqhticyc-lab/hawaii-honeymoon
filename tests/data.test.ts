@@ -499,5 +499,10 @@ test('posted card won is optional, integral and counted only for eligible USD pu
     { ...card, direction: '수입' }, { ...card, status: '취소' }, { ...card, status: '예정' },
     { ...card, amount: 0 }, { ...card, amount: null }, { ...card, posted_krw: null },
     { ...card, deleted_at: '2026-12-18' }, { ...card, currency: 'KRW' }, { ...card, payment_plan: '현지 현금' }
-  ]), { usd: 20.5, krw: 30000 });
+  ]), { usd: 30.75, krw: 45000 });
+  const mixed: Expense[] = [card, { ...card, status: '예정', amount: 20, posted_krw: 29000 },
+    { ...card, status: '예정', payment_plan: '사전·온라인 결제', amount: 5, posted_krw: 7200 }];
+  assert.deepEqual(postedTotals(mixed, '예정'), { usd: 25, krw: 36200 });
+  assert.deepEqual(postedTotals(mixed, '예정', '현지 카드'), { usd: 20, krw: 29000 });
+  assert.deepEqual(postedTotals(mixed, '결제 완료'), { usd: 10.25, krw: 15000 });
 });

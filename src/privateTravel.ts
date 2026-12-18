@@ -39,16 +39,18 @@ export function paymentPlan(row: Expense): PaymentPlan {
   return paymentPlans.includes(row.payment_plan) ? row.payment_plan : '확인 필요';
 }
 export function canPostCard(row: Expense) {
-  return !row.deleted_at && row.direction === '지출' && row.status === '결제 완료'
+  return !row.deleted_at && row.direction === '지출' && row.status !== '취소'
     && row.currency === 'USD' && row.amount !== null && row.amount > 0
     && (row.payment_plan === '현지 카드' || row.payment_plan === '사전·온라인 결제');
 }
 
 // Keep the original currency totals intact. Only the unposted balance uses the daily rate.
-export function postedTotals(rows: Expense[]) {
+export function postedTotals(rows: Expense[], status?: '예정' | '결제 완료', plan?: PaymentPlan) {
   let cents = 0, krw = 0;
   for (const row of rows) {
     if (!canPostCard(row) || !row.posted_krw) continue;
+    if (status && row.status !== status) continue;
+    if (plan && row.payment_plan !== plan) continue;
     cents += Math.round(Number(row.amount) * 100);
     krw += row.posted_krw;
   }
