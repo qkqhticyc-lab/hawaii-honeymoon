@@ -22,7 +22,6 @@ export function locationHash(date: string, view: View) { return `#view=${view}&d
 export const milestones = [
   { date: '2026-12-12', text: '한국 출발 → 호놀룰루 환승 → 마우이' },
   { date: '2026-12-17', text: '마우이 → 빅아일랜드 · 숙소 이동' },
-  { date: '2026-12-21', text: '빅아일랜드 → 오아후 · 숙소 이동' },
   { date: '2026-12-25', text: '하와이 출발 · 호텔 숙박 없음' },
   { date: '2026-12-26', text: '한국 도착 · 20:20 한국시간' },
   ...days.flatMap(day => day.events.filter(event => event.milestone).map(event => ({ date: day.date, text: `${event.milestone} · ${event.time}` }))),

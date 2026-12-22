@@ -36,7 +36,12 @@ export const places = {
   chinaman: { name: '중국인 모자섬 전망', query: 'Mokolii Oahu', note: '섬 검색입니다. 투어의 실제 정차 위치는 확인 필요.' },
   lunch: { name: '투어 점심 장소', note: '자유식 · 위치 미정.' },
   sunset: { name: '선셋비치', query: 'Sunset Beach North Shore Oahu' },
-  dole: { name: '돌 플랜테이션', query: 'Dole Plantation Oahu' },
+  ruth: { name: '루스크리스 · 와이키키 비치워크', query: 'Ruth’s Chris Steak House 226 Lewers St Honolulu HI' },
+  royalGrove: { name: '로열 하와이안 센터 · 로열 그로브', query: 'The Royal Grove Royal Hawaiian Center 2201 Kalakaua Ave Honolulu HI' },
+  dole: { name: '돌 플랜테이션', query: 'Dole Plantation 64-1550 Kamehameha Hwy Wahiawa HI' },
+  giovanni: { name: '지오반니 새우트럭 · 할레이바', query: 'Giovanni’s Shrimp Truck 66-472 Kamehameha Hwy Haleiwa HI' },
+  matsumoto: { name: '마츠모토 쉐이브 아이스', query: 'Matsumoto Shave Ice Haleiwa Store Lots 66-111 Kamehameha Hwy Haleiwa HI' },
+  aliiBeach: { name: '할레이바 알리이 비치 파크', query: 'Haleiwa Alii Beach Park Haleiwa Rd Haleiwa HI' },
   outlet: { name: '와이켈레 아울렛', query: 'Waikele Premium Outlets' },
   hanauma: { name: '하나우마베이', query: 'Hanauma Bay Oahu' },
   photo: { name: '카카아코 워터프런트파크', query: 'Kakaako Waterfront Park Honolulu', note: '알로하 선셋 A 상품 안내상의 촬영지 · 실제 촬영 구역은 작가 안내 확인.' },
@@ -192,23 +197,81 @@ export const days: Day[] = [
       e('당일 선택', '용암동굴', 'lava', '선택', ['개방 여부에 따라 선택. 운전 부담이 크면 용암동굴부터 생략합니다.']),
       e('18:00~19:00 · 복귀 예상', '남부 도로로 코나 복귀', 'kona', '계획', ['순환 동선 초안이며 실제 도로 경로를 계산한 결과가 아닙니다. 도로 상황·휴식에 따라 시간을 조정합니다.']),
     ], routes: [{ mode: '차량', stops: ['kona', 'rainbow', 'hilo', 'volcano', 'kona'], note: '남부 도로를 이용하는 순환 동선 초안 · 지도 검색의 추천 경로와 다를 수 있습니다.' }] },
-  { date: '2026-12-21', island: '빅아일랜드 → 오아후', title: '와이키키로 향하는 날', intro: '오전은 짐 정리, 오후에는 섬 이동. 저녁은 새 숙소 근처에서 가볍게.', departureStay: 'kona', events: [
+  { date: '2026-12-21', island: '빅아일랜드 → 오아후', title: '와이키키로 향하는 날', intro: '코나에서 호놀룰루로 이동해요. 저녁 7시 루스크리스에서 식사하고 와이키키의 크리스마스 조명을 보며 걸어요.', alert: '18:40 카라이 출발 목표 · 도착이 늦어지면 짐부터 맡기고 식당으로 이동해요. 예약 지점은 확인서와 대조하세요.', departureStay: 'kona', events: [
       e('오전 · 계획', '짐 정리 · 체크아웃', 'kona', '계획', ['체크아웃 시각 확인 필요']),
       e(konaRental.dropoff, '빅아일랜드 렌터카 반납', 'koa', '확정', [konaRental.office, '주유가 필요하면 반납 전에 진행. 차량 반납 후 KOA 터미널로 이동.'], { links: [konaRentalMap] }),
       e('13:30~14:00 · 터미널 도착 목표', 'KOA 터미널 도착 · 탑승 준비', 'koa'),
       f('WN2269'),
       e(hanaTaxi.arrivalTime, '하나택시 공항 픽업 · 카라이 이동', 'hnl', '확정', hanaTaxi.arrivalNotes),
       e('18:00~19:00 · 도착 예상', '카라이 도착 · 체크인', 'kalai', '확정', ['숙박 예약은 확정이며 도착 시각은 예상입니다. 예약 당시 체크인 16:00 안내. 공항에서 이동한 후 체크인.']),
-      e('저녁 · 계획', '간단한 장보기 · 식사', 'kalai'),
-    ], routes: [{ mode: '차량', stops: ['kona', 'koa'] }, { mode: '비행기', stops: ['koa', 'hnl'] }, { mode: '한인택시', stops: ['hnl', 'kalai'], note: '하나택시 예약 확정 · WN2269 16:30 도착 후 수하물 수령·연락. 지도는 공항 대표 위치이며 PRE ARRANGED 실제 승차 구역은 별도 확인.' }] },
-  { date: '2026-12-22', island: '오아후', title: '머스탱으로, 파인애플과 쇼핑', intro: '09:00 와이키키 Hertz에서 차를 받아 돌 플랜테이션과 와이켈레 아울렛을 다녀와요. 반납은 다음 날이에요.', events: [
-      e('09:00 · 예약', '와이키키 Hertz 렌터카 인수', 'oahuHertz', '확정', [oahuRental.vehicle, oahuRental.office, oahuRental.price, oahuRental.hours], { links: [oahuHertzLink] }),
-      e('10:00~11:45 · 목표', '돌 플랜테이션', 'dole', '계획', ['운영시간·방문 조건 확인 필요. 파인애플 열차는 현장 상황에 따라 선택합니다. 목표 시간대를 영업시간으로 해석하지 않습니다.']),
-      e('12:15~15:30 · 목표', '와이켈레 프리미엄 아울렛 · 점심·쇼핑', 'outlet', '계획', ['운영시간 확인 필요. 점심과 쇼핑을 함께 계획합니다.']),
-      e('15:45 전후 · 출발 목표', '아울렛에서 출발', 'outlet'),
-      e('16:45~17:15 · 복귀 목표', '카라이 복귀 · 야간 주차', 'kalai', '계획', ['호텔 주차 위치와 1박 요금 확인. 렌터카 반납은 12/23 13:00 예약.']),
-      e('저녁 · 계획', '식사 · 휴식', 'kalai'),
-    ], routes: [{ mode: '도보', stops: ['kalai', 'oahuHertz'], note: '09:00 렌터카 인수' }, { mode: '차량', stops: ['oahuHertz', 'dole', 'outlet', 'kalai'], note: '렌터카로 방문 후 카라이 복귀 · 다음 날 반납' }] },
+      e('19:00 · 예약', '루스크리스 스테이크 하우스', 'ruth', '확정', [
+        '와이키키 비치워크점 기준 · 226 Lewers St, 2층 L-233. 카라이에서 걸어서 이동해 18:50 도착 목표.',
+        '예약서에 Waikiki Beach Walk가 맞는지 확인하세요. 이 지점에 늦을 경우 808-440-7910으로 연락하세요.',
+      ], { milestone: '빅아일랜드 → 오아후 · 루스크리스', links: [{ label: '비치워크 매장 안내', url: 'https://www.waikikibeachwalk.com/Restaurants/Restaurant-And-Nightlife/Ruth%E2%80%99s-Chris-Steak-House.htm' }] }),
+      e('20:30 전후 · 식후 산책 예상', '로열 그로브 트리와 칼라카우아 야경', 'royalGrove', '선택', [
+        '30~40분 산책 · 루워스 거리에서 칼라카우아 대로로 나가 로열 하와이안 센터 1층 야외 정원에서 사진을 찍고 카라이로 돌아와요.',
+        '30분 더 걸을 여유가 있으면 듀크 카하나모쿠 동상까지 다녀와요. 늦은 밤에는 밝은 인도를 이용하세요.',
+        '피곤하면 식당 맞은편 호놀룰루 쿠키(227 Lewers St, 22시까지)에서 선물을 보거나 ABC 스토어에서 내일 마실 물만 사서 숙소로.',
+      ], { links: [
+        { label: '로열 하와이안 센터', url: 'https://www.royalhawaiiancenter.com/' },
+        { label: '듀크 동상까지 도보', url: 'https://www.google.com/maps/dir/?api=1&destination=Duke+Kahanamoku+Statue+Waikiki&travelmode=walking' },
+        { label: '호놀룰루 쿠키 지도', url: 'https://www.google.com/maps/search/?api=1&query=Honolulu+Cookie+Company+227+Lewers+St+Honolulu' },
+      ] }),
+    ], routes: [{ mode: '차량', stops: ['kona', 'koa'] }, { mode: '비행기', stops: ['koa', 'hnl'] }, { mode: '한인택시', stops: ['hnl', 'kalai'], note: '하나택시 예약 확정 · WN2269 16:30 도착 후 수하물 수령·연락. 지도는 공항 대표 위치이며 PRE ARRANGED 실제 승차 구역은 별도 확인.' },
+      { mode: '도보', stops: ['kalai', 'ruth'], note: '18:40 호텔 출발 · 비치워크 2층' },
+      { mode: '도보', stops: ['ruth', 'royalGrove', 'kalai'], note: '식후 선택 · 트리와 야경을 보고 숙소로' },
+    ] },
+  { date: '2026-12-22', island: '오아후', title: '노스쇼어 드라이브와 와이켈레 쇼핑', intro: '돌 플랜테이션에서 파인애플을 맛보고 할레이바에서 갈릭 새우와 빙수로 점심을 즐겨요. 겨울 파도를 보고 오후에는 아울렛으로 이동해요.',
+    alert: '쇼핑 3시간 이상을 원하면 14시쯤 할레이바에서 출발해요. 점심이 늦어지면 해변을 건너뛰고 바로 와이켈레로 가세요.',
+    events: [
+      e('09:00 · 예약', '와이키키 Hertz 렌터카 인수', 'oahuHertz', '확정', ['08:25 카라이에서 도보 출발 목표 · 하얏트 리젠시 와이키키 지점.', oahuRental.vehicle, oahuRental.office, oahuRental.price, oahuRental.hours], { links: [oahuHertzLink] }),
+      e('10:10~11:10 · 목표', '돌 플랜테이션 · 돌 휩과 파인애플 열차', 'dole', '계획', [
+        '주차 · 도로변을 지나 Dole Plantation 진입로로 들어가 본관 출입구 앞 주차열부터 확인하세요.',
+        '09:30 개장. 파인애플 소프트아이스크림을 맛보고 매장 둘러보기. 열차는 현장 발권 후 약 20분 탑승, 줄이 길면 생략하고 11:10 출발.',
+      ], { links: [{ label: '열차 안내', url: 'https://www.doleplantation.com/pineapple-express-train-tour/' }] }),
+      e('11:35~12:20 · 점심 목표', '지오반니 할레이바점 · 갈릭 새우', 'giovanni', '계획', [
+        '주차 · 맥도날드 건너편 푸드트럭 부지 안으로 진입하세요. 유료일 수 있어 현금을 준비해요. 카후쿠점은 동선에서 멀어요.',
+        '추천은 슈림프 스캠피(마늘 버터 새우와 밥). 둘이 나눠 먹을 때는 레몬 버터를 하나 더 주문해요. 10:30~17:00.',
+        '줄이 30분 이상이면 코노스 할레이바점으로 이동해 칼루아 포크 샌드위치나 플레이트를 드세요. 14:30 마감.',
+      ], { links: [
+        { label: '새우 메뉴', url: 'https://giovannisshrimptruck.com/menu/' },
+        { label: '대안 · 코노스 지도', url: 'https://www.google.com/maps/search/?api=1&query=Konos+66-250+Kamehameha+Hwy+Haleiwa' },
+      ] }),
+      e('12:30~13:15 · 산책 계획', '할레이바 올드타운 · 마츠모토 빙수', 'matsumoto', '계획', [
+        '주차 · Haleʻiwa Store Lots 상가 뒤편 주차장까지 들어가 마츠모토 매장과 가까운 통로 쪽에 세우세요.',
+        '작은 상점과 서핑 숍을 둘러보고 마츠모토 쉐이브 아이스 한 컵 나눠 먹기. 10:00~18:00.',
+        '빙수 대신 아사이볼이 당기면 세븐일레븐 맞은편 할레이바 보울스의 하파 볼. 매장 진입로 안에 주차장이 있어요.',
+      ], { links: [
+        { label: '마츠모토 안내', url: 'https://matsumotoshaveice.com/frequentlyaskedquestions' },
+        { label: '대안 · 할레이바 보울스 지도', url: 'https://www.google.com/maps/search/?api=1&query=Haleiwa+Bowls+66-030+Kamehameha+Hwy' },
+        { label: '쇼핑 우선 · 아울렛 직행', url: 'https://www.google.com/maps/dir/?api=1&destination=Waikele+Premium+Outlets&travelmode=driving' },
+      ] }),
+      e('13:25~13:55 · 예상', '할레이바 알리이 비치 파크 · 겨울 파도', 'aliiBeach', '선택', [
+        '주차 · Haleʻiwa Rd에서 항구 주차장을 지나 Aliʻi Beach Park 안쪽 주차장으로 들어가세요. 이름이 비슷한 Haleʻiwa Beach Park와 다른 곳이에요.',
+        '잔디 쪽에서 서핑과 파도 감상. 겨울에는 물에 들어가지 말고 높은 파도나 통제 안내가 있으면 해변을 건너뛰세요.',
+        '해안 드라이브를 더 하고 싶다면 이곳 대신 선셋비치로 가세요. 교통이 원활할 때만 이동하고 늦어도 14:45 출발. 해변 맞은편 Sunset Beach Support Park 주차 후 횡단보도 이용.',
+      ], { links: [
+        { label: '선셋비치 대체 주차장', url: 'https://www.google.com/maps/search/?api=1&query=Sunset+Beach+Support+Park+Pupukea+HI' },
+        { label: '오아후 도로 통제', url: 'https://hidot.hawaii.gov/highways/roadwork/oahu/' },
+      ] }),
+      e('15:00~18:30 · 쇼핑 계획', '와이켈레 프리미엄 아울렛', 'outlet', '계획', [
+        '주차 · 94-790 Lumiaina St. 코치부터 볼 경우 아울렛 서쪽 West Parking Lot으로 들어가 COACH 매장 앞 주차열부터 확인하세요.',
+        '12/22 연장 영업 10:00~21:00. 해안도로가 막히면 16:00~19:00로 늦춰도 돼요.',
+        '간식 · 레너즈 말라사다 트럭은 길 건너 Waikele Shopping Center 주차장에 있어요. 19시까지 카드만 가능해요. 늦어지면 쇼핑 전에 들르세요.',
+      ], { links: [
+        { label: '아울렛 영업시간', url: 'https://www.premiumoutlets.com/outlet/waikele/hours' },
+        { label: '레너즈 트럭 지도', url: 'https://www.google.com/maps/search/?api=1&query=Leonards+Malasadamobile+94-894+Lumiaina+St+Waipahu' },
+      ] }),
+      e('19:30 전후 · 복귀 목표', '카라이 야간 주차 · 와이키키 저녁', 'kalai', '계획', [
+        '223 Saratoga Rd 호텔 정문에서 발레 주차와 1박 요금을 확인하세요. 다음 날 하나우마베이 방문 후 13:00에 같은 Hertz 지점에서 반납해요.',
+        '저녁은 걸어서 마루가메 우동으로. 줄이 길면 가까운 비치워크의 이야스메에서 무스비를 포장해요.',
+      ], { links: [{ label: '마루가메 지도', url: 'https://www.google.com/maps/search/?api=1&query=Marugame+Udon+2310+Kuhio+Ave+Honolulu' }] }),
+    ], routes: [
+      { mode: '도보', stops: ['kalai', 'oahuHertz'], note: '08:25 출발 목표 · 09:00 렌터카 인수' },
+      { mode: '차량', stops: ['oahuHertz', 'dole', 'giovanni'], note: '돌 플랜테이션을 거쳐 할레이바에서 점심' },
+      { mode: '차량', stops: ['giovanni', 'matsumoto', 'aliiBeach'], note: '노스쇼어 · 올드타운과 알리이 비치 파크' },
+      { mode: '차량', stops: ['aliiBeach', 'outlet', 'kalai'], note: '14시 출발 목표 · 와이켈레 쇼핑 후 카라이 복귀 · 다음 날 반납' },
+    ] },
   { date: '2026-12-23', island: '오아후', title: '하나우마베이와 석양의 우리', intro: '오전에 렌터카로 하나우마베이를 다녀온 뒤 13:00 Hertz 반납. 16:45 카라이에서 커플 선셋 스냅 픽업이에요.', events: [
       e('07:15 전후 · 출발 목표', '카라이에서 렌터카로 출발', 'kalai', '계획', ['입장 슬롯과 주차 상황에 맞춰 출발 시각 조정.']),
       e('08:00 전후 · 입장 목표', '하나우마베이 스노클링', 'hanauma', '계획', [hanaumaNote], { links: [hanaumaLink] }),

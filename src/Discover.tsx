@@ -11,6 +11,6 @@ export default function Discover({ date }: { date: string }) {
     <div className="section-line"><h3>{island} 추천 후보</h3><span className="subtle">{visible.length}곳</span></div>
     <div className="discover-grid">{visible.map(p => <article key={p.id} className="paper-card discover-place"><div className="discover-meta"><span>{p.kind} · {p.area}</span>{p.priority && <span className="discover-priority">우선 추천</span>}</div><h3>{p.name}</h3><p>{p.suggestion}</p>{p.price && <p className="discover-price">{p.price}</p>}<p className="discover-timing"><span>우리 일정</span> {p.timing}</p><div className="discover-links"><a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.query)}`} target="_blank" rel="noreferrer">지도·길찾기 ↗</a><a href={p.website} target="_blank" rel="noreferrer">공식 사이트 ↗</a></div></article>)}</div>
     {!visible.length && <p className="empty-state">조건에 맞는 장소가 없어요. 검색어나 유형을 변경해주세요.</p>}
-    <p className="footnote">공식 사이트 및 공개 장소 정보 2026/12/10 확인. 휴일 영업·가격·품절 여부는 당일 공식 안내를 확인하세요. 가격은 일부 공식 메뉴 기준 또는 공개 가격대이며 최신 결제 금액이 아닙니다.</p>
+    <p className="footnote">공식 사이트 및 공개 장소 정보 2026/12/10 확인 · 오아후 추가 코스 12/21 확인. 휴일 영업·가격·품절 여부는 당일 공식 안내를 확인하세요. 가격은 일부 공식 메뉴 기준 또는 공개 가격대이며 최신 결제 금액이 아닙니다.</p>
   </section>;
 }

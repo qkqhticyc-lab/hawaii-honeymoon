@@ -261,10 +261,16 @@ test('map route lines break at unknown stops and numbering is stable on return v
 });
 
 test('Oahu main routes match day rental, Hanauma return and separate hiking/dinner transport', () => {
+  const dec21 = days.find(d => d.date === '2026-12-21')!;
+  const dinner = dec21.events.find(e => e.place === 'ruth')!;
+  assert.deepEqual([dinner.status, dinner.time], ['확정', '19:00 · 예약']);
+  assert.deepEqual(dec21.routes.filter(r => r.mode === '도보').map(r => r.stops), [['kalai', 'ruth'], ['ruth', 'royalGrove', 'kalai']]);
   const dec22 = days.find(d => d.date === '2026-12-22')!;
   const dec23 = days.find(d => d.date === '2026-12-23')!;
   const dec24 = days.find(d => d.date === '2026-12-24')!;
-  assert.deepEqual(dec22.routes.map(r => [r.mode, r.stops]), [['도보', ['kalai', 'oahuHertz']], ['차량', ['oahuHertz', 'dole', 'outlet', 'kalai']]]);
+  assert.deepEqual(dec22.routes.map(r => [r.mode, r.stops]), [['도보', ['kalai', 'oahuHertz']], ['차량', ['oahuHertz', 'dole', 'giovanni']], ['차량', ['giovanni', 'matsumoto', 'aliiBeach']], ['차량', ['aliiBeach', 'outlet', 'kalai']]]);
+  assert.ok(dec22.routes.every(r => directionUrl(r)));
+  assert.deepEqual(dec22.events.map(e => e.place), ['oahuHertz', 'dole', 'giovanni', 'matsumoto', 'aliiBeach', 'outlet', 'kalai']);
   const pickup = dec22.events.find(e => e.title.includes('렌터카 인수'))!;
   const dropoff = dec23.events.find(e => e.title.includes('렌터카 반납'))!;
   assert.deepEqual([pickup.time, pickup.status, pickup.place], ['09:00 · 예약', '확정', 'oahuHertz']);

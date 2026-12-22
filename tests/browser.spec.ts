@@ -275,18 +275,25 @@ test('existing browser preparation records override new defaults without automat
 });
 
 test('Oahu dates show the replacement itinerary and matching main map routes', async ({ page }, testInfo) => {
+  await page.goto('./#view=daily&date=2026-12-21');
+  const ruthDinner = page.locator('.timeline > li').filter({ hasText: '루스크리스 스테이크 하우스' });
+  await expect(ruthDinner).toContainText('19:00 · 예약');
+  await expect(ruthDinner.locator('.badge')).toHaveText('확정');
+  await expect(page.locator('.map-destinations')).toContainText('로열 그로브');
   await page.goto('./#view=daily&date=2026-12-22');
   await expect(page.locator('.timeline > li').first()).toContainText('09:00 · 예약');
   await expect(page.locator('.timeline > li').first()).toContainText('와이키키 Hertz 렌터카 인수');
   await expect(page.locator('.timeline')).not.toContainText('조인 투어');
   await expect(page.locator('.timeline')).not.toContainText('호텔 픽업');
-  await expect(page.locator('.destination-marker')).toHaveCount(4);
-  await expect(page.locator('.map-destinations li')).toHaveCount(4);
-  await expect(page.locator('.map-destinations')).toContainText('돌 플랜테이션');
+  await expect(page.locator('.destination-marker')).toHaveCount(7);
+  await expect(page.locator('.map-destinations li')).toHaveCount(7);
+  for (const stop of ['돌 플랜테이션', '지오반니', '마츠모토', '알리이 비치 파크']) {
+    await expect(page.locator('.map-destinations')).toContainText(stop);
+  }
   await expect(page.locator('.map-destinations')).toContainText('와이켈레 아울렛');
   await expect(page.locator('.map-destinations')).not.toContainText('모자섬');
   await expect(page.locator('.map-destinations')).not.toContainText('선셋비치');
-  await expect(page.locator('.route-card .mode-label')).toHaveText(['도보', '차량']);
+  await expect(page.locator('.route-card .mode-label')).toHaveText(['도보', '차량', '차량', '차량']);
   await expect(page.locator('.route-card')).toContainText('다음 날 반납');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.locator('.day-map-panel').screenshot({ path: `test-results/${testInfo.project.name}-oahu-22-map.png` });
@@ -730,7 +737,7 @@ test('day summary shows correct next pickup with countdown, shortcuts, filtered 
   await page.goto('./#view=daily&date=2026-12-23');
   await card.getByRole('link',{name:'맛집·쇼핑 ↗'}).click();
   await expect(page.getByRole('heading',{name:'오아후 추천 후보'})).toBeVisible();
-  await expect(page.locator('.discover-place')).toHaveCount(8);
+  await expect(page.locator('.discover-place')).toHaveCount(13);
   await page.getByRole('button',{name:'마우이',exact:true}).click();
   await page.getByRole('button',{name:'쇼핑·장보기',exact:true}).click();
   await expect(page.locator('.discover-place')).toHaveCount(2);

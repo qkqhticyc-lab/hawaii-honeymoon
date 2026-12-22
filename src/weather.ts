@@ -11,6 +11,7 @@ export type WeatherRegion = {
 // offshore sites have their own weather points, independent of navigation pins.
 const aliases: Partial<Record<PlaceId, PlaceId>> = {
   wailea: 'grand', humu: 'grand', waikiki: 'kalai', oahuHertz: 'kalai',
+  ruth: 'kalai', royalGrove: 'kalai', giovanni: 'aliiBeach', matsumoto: 'aliiBeach',
   orchids: 'kalai', sandy: 'halona', diamond: 'diamondPark',
 };
 const labels: Partial<Record<PlaceId, string>> = {
@@ -18,7 +19,7 @@ const labels: Partial<Record<PlaceId, string>> = {
   grand: '와일레아 · 리조트', kalai: '와이키키 · 카라이', kona: '코나 · 숙소', town: '카일루아코나 시내',
   haleakala: '할레아칼라 정상', calypsoSlip: '마알라에아 항구', molokini: '몰로키니 해상',
   visitor: '마우나케아 방문자센터', summit: '마우나케아 정상', rainbow: '레인보우 폭포', hilo: '힐로',
-  volcano: '화산국립공원', dole: '돌 플랜테이션', outlet: '와이켈레 아울렛',
+  volcano: '화산국립공원', dole: '돌 플랜테이션', aliiBeach: '노스쇼어 · 할레이바', outlet: '와이켈레 아울렛',
   hanauma: '하나우마베이', photo: '카카아코 · 스냅 촬영지', halona: '할로나 · 샌디비치',
   diamondPark: '다이아몬드헤드 정상 구역', chinaman: '모자섬', sunset: '선셋비치',
 };
