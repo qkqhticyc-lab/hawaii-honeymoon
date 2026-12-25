@@ -1,7 +1,7 @@
 import { days, places, stays, tasks, type PlaceId, type Route } from './data/trip';
 
 export const STORAGE_KEY = 'hawaii-honeymoon.checklist.v1';
-export type View = 'daily' | 'overview' | 'bookings' | 'prepare' | 'discover' | 'expenses';
+export type View = 'journal' | 'daily' | 'overview' | 'bookings' | 'prepare' | 'discover' | 'expenses';
 export const views: { id: View; name: string; label: string }[] = [
   { id: 'overview', name: '여행 전체', label: '01' }, { id: 'daily', name: '날짜별 일정', label: '02' },
   { id: 'bookings', name: '숙소·항공', label: '03' }, { id: 'prepare', name: '준비할 일', label: '04' },
@@ -16,6 +16,11 @@ export function todayInHawaii(now = new Date()) { return new Intl.DateTimeFormat
 export function defaultDate(now = new Date()) { const today = todayInHawaii(now); return days.some(d => d.date === today) ? today : days[0].date; }
 export function readLocation(hash: string, now = new Date()): { date: string; view: View } {
   const p = new URLSearchParams(hash.replace(/^#/, ''));
+  if (!hash || hash === '#') return { date: days[0].date, view: 'overview' };
+  if (p.get('view') === 'journal') {
+    const entry = days.slice(0, -1).find(d => d.date === p.get('date'));
+    return { date: entry?.date ?? days[0].date, view: 'journal' };
+  }
   return { date: days.some(d => d.date === p.get('date')) ? p.get('date')! : defaultDate(now), view: views.some(v => v.id === p.get('view')) ? p.get('view') as View : 'daily' };
 }
 export function locationHash(date: string, view: View) { return `#view=${view}&date=${date}`; }

@@ -512,3 +512,24 @@ test('posted card won is optional, integral and counted only for eligible USD pu
   assert.deepEqual(postedTotals(mixed, '예정', '현지 카드'), { usd: 20, krw: 29000 });
   assert.deepEqual(postedTotals(mixed, '결제 완료'), { usd: 10.25, krw: 15000 });
 });
+
+import journal from '../src/data/journal.json' with { type: 'json' };
+
+test('recap defaults to the index and covers the recorded local dates, keeping the itinerary separate', () => {
+  assert.equal(readLocation('').view, 'overview');
+  assert.deepEqual(journal.map(entry => entry.date), days.slice(0, -1).map(d => d.date));
+  for (const { date, stops, drives } of journal) {
+    assert.deepEqual(readLocation('#view=journal&date=' + date), { view: 'journal', date });
+    assert.deepEqual(readLocation('#view=daily&date=' + date), { view: 'daily', date });
+    assert.ok(stops.some(stop => stop.point.length === 2));
+    const times = stops.map(s => s.time.split('–')[0]).filter(t => t.includes(':'));
+    assert.deepEqual(times, [...times].sort());
+    for (const [lat, lng] of [...stops.map(s => s.point).filter(p => p.length), ...drives.flat()]) {
+      assert.ok(lat > 18.8 && lat < 22 && lng < -154 && lng > -159);
+      assert.deepEqual([lat, lng], [+lat.toFixed(3), +lng.toFixed(3)]);
+    }
+  }
+  assert.doesNotMatch(JSON.stringify(journal), /placeId|pointsTimeLatLng|ChIJ/);
+  assert.equal(journal.at(-1)?.stops.at(-1)?.time, '11:37');
+  assert.match(journal.at(-1)!.stops.at(-1)!.name, /택시 이동 중/);
+});

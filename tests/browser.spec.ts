@@ -134,6 +134,7 @@ test('checklist changes stay as drafts until save; cancellation and saved unchec
   await expect(checkbox).not.toBeChecked();
   await checkbox.check();
   await page.locator('nav a').filter({ hasText: '날짜별 일정' }).click();
+  await page.getByRole('link', { name: '여행 전 계획', exact: true }).click();
   await expect(page.locator('.day-task-card')).toContainText('하나우마베이 입장권 2인 예약');
   await page.locator('nav a').filter({ hasText: '준비할 일' }).click();
   await expect(checkbox).toBeChecked();
@@ -867,4 +868,30 @@ test('planned USD cards accept billed won and keep the same total when marked pa
   await expect(summary.locator('dd').nth(1)).toContainText('(약 ₩7,500)');
   await expect(total).toHaveText('약 ₩50,500');
   await expect.poll(() => planned.status).toBe('결제 완료');
+});
+
+test('journal opens by date with a working map, archive switch and taxi cutoff', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto('./');
+  await expect(page.locator('.journal-chapter a')).toHaveCount(14);
+  await page.locator('.journal-chapter a').filter({ hasText: '검은 모래' }).click();
+  await expect(page.locator('.journal-stops')).toContainText('데버스테이션');
+  await page.locator('.journal-stops button').filter({hasText: '푸날루우'}).click();
+  await expect(page.locator('.journal-pin.picked')).toHaveCount(1);
+  await expect(page.locator('.journal-caption')).toContainText('푸날루우');
+  await page.locator('.journal-map button.text-button').click();
+  await expect(page.locator('.journal-pin.picked')).toHaveCount(0);
+  await page.getByRole('link', {name: '여행 전 계획', exact: true}).click();
+  await expect(page).toHaveURL(/#view=daily&date=2026-12-20$/);
+  await page.getByRole('link', {name: '실제 여행 기록', exact: true}).click();
+  for (let n = 12; n <= 25; n++) {
+    await page.goto('./#view=journal&date=2026-12-' + n);
+    await expect(page.locator('.date-button.selected')).toContainText(String(n));
+    await expect(page.locator('.journal-pin').first()).toBeAttached();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  await expect(page.locator('.journal-stops li').last()).toContainText('11:37');
+  await expect(page.locator('.journal-stops li').last()).toContainText('택시 이동 중');
+  expect(errors).toEqual([]);
 });
