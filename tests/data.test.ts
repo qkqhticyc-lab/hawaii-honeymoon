@@ -530,6 +530,6 @@ test('recap defaults to the index and covers the recorded local dates, keeping t
     }
   }
   assert.doesNotMatch(JSON.stringify(journal), /placeId|pointsTimeLatLng|ChIJ/);
-  assert.equal(journal.at(-1)?.stops.at(-1)?.time, '11:37');
-  assert.match(journal.at(-1)!.stops.at(-1)!.name, /택시 이동 중/);
+  assert.equal(journal.at(-1)?.stops.at(-1)?.time, '11:49–14:28');
+  assert.match(journal.at(-1)!.stops.at(-1)!.name, /호놀룰루 공항/);
 });

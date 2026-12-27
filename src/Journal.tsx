@@ -25,7 +25,7 @@ export function JournalIndex() {
         <span>{d.title}</span><span aria-hidden="true">↗</span>
       </a>)}</div>
     </div>)}
-    <p>하와이 현지시간 기준 · 12월 25일 오전 11시 37분 공항행 택시에서 기록 종료</p>
+    <p>하와이 현지시간 기준 · 12월 25일 마지막 방문지 · 호놀룰루 공항</p>
   </section>;
 }
 

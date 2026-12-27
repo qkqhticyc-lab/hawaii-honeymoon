@@ -870,7 +870,7 @@ test('planned USD cards accept billed won and keep the same total when marked pa
   await expect.poll(() => planned.status).toBe('결제 완료');
 });
 
-test('journal opens by date with a working map, archive switch and taxi cutoff', async ({ page }) => {
+test('journal opens by date with a working map, archive switch and final airport stop', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto('./');
@@ -901,7 +901,7 @@ test('journal opens by date with a working map, archive switch and taxi cutoff',
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
-  await expect(page.locator('.journal-stops li').last()).toContainText('11:37');
-  await expect(page.locator('.journal-stops li').last()).toContainText('택시 이동 중');
+  await expect(page.locator('.journal-stops li').last()).toContainText('11:49–14:28');
+  await expect(page.locator('.journal-stops li').last()).toContainText('호놀룰루 공항');
   expect(errors).toEqual([]);
 });
