@@ -117,6 +117,10 @@ export default function Journal({ entry }: {entry: Entry}) {
             }}>{content}<span className="journal-find">지도</span></button>
             : <div>{content}</div>}</li>;
         })}</ol>
+        {entry.expenseNote && <aside className="journal-expense" aria-label="경비 메모">
+          <span>경비 메모 · 결제일 기준</span>
+          <p>{entry.expenseNote}</p>
+        </aside>}
       </section>
     </div>
     <div className="journal-pager">

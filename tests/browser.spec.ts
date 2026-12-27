@@ -885,10 +885,20 @@ test('journal opens by date with a working map, archive switch and taxi cutoff',
   await page.getByRole('link', {name: '여행 전 계획', exact: true}).click();
   await expect(page).toHaveURL(/#view=daily&date=2026-12-20$/);
   await page.getByRole('link', {name: '실제 여행 기록', exact: true}).click();
+  const expenseNotes = new Map([[16, '라바 자바'], [19, '초콜릿'], [25, '면세점']]);
   for (let n = 12; n <= 25; n++) {
     await page.goto('./#view=journal&date=2026-12-' + n);
     await expect(page.locator('.date-button.selected')).toContainText(String(n));
     await expect(page.locator('.journal-pin').first()).toBeAttached();
+    const note = page.getByRole('complementary', { name: '경비 메모' });
+    const item = expenseNotes.get(n);
+    if (item) {
+      await expect(note).toContainText(item);
+      await expect(note).toContainText('결제일 기준');
+      await expect(page.locator('.journal-stops ol')).not.toContainText(item);
+    } else {
+      await expect(note).toHaveCount(0);
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
   await expect(page.locator('.journal-stops li').last()).toContainText('11:37');

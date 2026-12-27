@@ -30,6 +30,9 @@
 .journal-number{flex:none;display:grid;place-items:center;width:25px;height:25px;border:1px solid #98b1a5;color:var(--ink);font-size:12px;font-weight:600;border-radius:100%}
 .journal-time{color:var(--coral);font-weight:600;font-size:13px;font-variant-numeric:tabular-nums}
 .journal-note{display:block;margin-top:4px;font-size:13px;color:#526560}
+.journal-expense{background:var(--sage);border-radius:8px;padding:12px 15px;margin:4px 0 12px}
+.journal-expense span{font-size:12px;font-weight:600;color:#455f58}
+.journal-expense p{margin:3px 0 0;font-size:15px;color:var(--ink)}
 .journal-find{flex:none;align-self:center;margin-left:auto;color:var(--ink);font-size:12px;text-decoration:underline}
 .day-heading.journal-heading>div>p:last-child{font-size:14px;line-height:1.85;color:#455f58;word-break:keep-all}
 @media(max-width:940px){
