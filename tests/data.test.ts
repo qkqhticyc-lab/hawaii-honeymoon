@@ -5,7 +5,7 @@ import { days, flights, places, stays, tasks, transport } from '../src/data/trip
 import { dateLabel, defaultDate, directionUrl, flightLocal, loadChecklist, mapUrl, milestones, nightStay, readLocation, STORAGE_KEY } from '../src/lib.ts';
 import { mapLocations } from '../src/data/mapLocations.ts';
 import { coordinate, mapSegments, mapStops } from '../src/mapModel.ts';
-import { expenseTotals, postedTotals, usdPaymentTotals, paymentPlan, type Expense } from '../src/privateTravel.ts';
+import { expenseTotals, postedTotals, paidByPayer, paymentPlan, type Expense } from '../src/privateTravel.ts';
 import { krwEquivalent, parseUsdKrwRate } from '../src/exchangeRate.ts';
 import { expensePatch, parseExpenseAmount } from '../src/useExpenseAutosave.ts';
 
@@ -37,19 +37,25 @@ test('USD conversion validates the latest quote and preserves incomplete totals 
   }
 });
 
-test('cash preparation separates unpaid USD from cards, online charges and unconfirmed payments', () => {
-  const row = { currency: 'USD', amount: 0.1, status: '예정', direction: '지출', payment_plan: '현지 현금', deleted_at: null } as Expense;
-  const rows = [row, { ...row, amount: 0.2 }, { ...row, amount: null },
-    { ...row, amount: 30, payment_plan: '현지 카드' }, { ...row, amount: 40, payment_plan: '사전·온라인 결제' },
-    { ...row, amount: 320, payment_plan: '현지 결제 · 수단 확인' }, { ...row, amount: 50, payment_plan: undefined },
-    { ...row, amount: 999, currency: 'KRW' }, { ...row, amount: 999, status: '결제 완료' },
-    { ...row, amount: 999, status: '취소' }, { ...row, amount: 999, direction: '수입' },
-    { ...row, amount: 999, deleted_at: '2026-11-24' },
-  ] as Expense[];
-  assert.deepEqual(usdPaymentTotals(rows), {
-    cash: { amount: 0.3, count: 3, unknownAmounts: 1 }, card: { amount: 30, count: 1, unknownAmounts: 0 },
-    online: { amount: 40, count: 1, unknownAmounts: 0 }, unconfirmed: { amount: 370, count: 2, unknownAmounts: 0 },
-  });
+test('paid expenses group by payer, combine currencies and keep unresolved payers separate', () => {
+  const row = { payer: 'A', currency: 'USD', amount: 10.25, posted_krw: 14800, status: '결제 완료',
+    direction: '지출', payment_plan: '현지 카드', deleted_at: null } as Expense;
+  const rows = [row, { ...row, payer: ' A ', currency: 'KRW', amount: 4000 },
+    { ...row, payer: 'B', payment_plan: '현지 현금', amount: 0.1 }, { ...row, payer: 'B', posted_krw: null, amount: 0.2 },
+    { ...row, payer: '예정된 지출' }, { ...row, payer: '  ' }, { ...row, payer: '12.34' },
+    { ...row, status: '취소' }, { ...row, status: '예정' }, { ...row, direction: '수입' },
+    { ...row, amount: null }, { ...row, deleted_at: '2026-12-20' }] as Expense[];
+  const groups = paidByPayer(rows);
+  assert.deepEqual(groups.map(({ items, ...rest }) => ({ ...rest, count: items.length })), [
+    { name: 'A', count: 2, krw: 4000, usd: 10.25, posted: { usd: 10.25, krw: 14800 } },
+    { name: 'B', count: 2, krw: 0, usd: 0.3, posted: { usd: 0, krw: 0 } },
+    { name: '', count: 3, krw: 0, usd: 30.75, posted: { usd: 30.75, krw: 44400 } }
+  ]);
+  assert.deepEqual(paidByPayer([]), []);
+});
+
+test('payment plan options remain editable on individual expenses', () => {
+  const row = { payment_plan: '현지 현금' } as Expense;
   assert.equal(paymentPlan({ ...row, payment_plan: undefined } as unknown as Expense), '확인 필요');
   assert.deepEqual(expensePatch(row, { payment_plan: '현지 카드' }).patch, { payment_plan: '현지 카드' });
   assert.ok(expensePatch(row, { payment_plan: '오타' }).error);

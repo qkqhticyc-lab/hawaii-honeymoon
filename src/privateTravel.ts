@@ -56,19 +56,28 @@ export function postedTotals(rows: Expense[], status?: '예정' | '결제 완료
   }
   return { usd: cents / 100, krw };
 }
-export function usdPaymentTotals(rows: Expense[]) {
-  const total = () => ({ amount: 0, count: 0, unknownAmounts: 0 });
-  const groups = { cash: total(), card: total(), online: total(), unconfirmed: total() };
-  for (const row of rows) {
-    if (row.deleted_at || row.currency !== 'USD' || row.direction !== '지출' || row.status !== '예정') continue;
-    const plan = paymentPlan(row);
-    const group = groups[plan === '현지 현금' ? 'cash' : plan === '현지 카드' ? 'card' : plan === '사전·온라인 결제' ? 'online' : 'unconfirmed'];
-    group.count++;
-    if (row.amount === null) group.unknownAmounts++;
-    else group.amount = Math.round((group.amount + Number(row.amount)) * 100) / 100;
-  }
-  return groups;
+// An empty key keeps legacy placeholders out of the list of people.
+export function payerName(value: string) {
+  const name = (value ?? '').trim();
+  return ['예정된 지출', '미지정'].includes(name) || /^\d+(?:[.,]\d+)*$/.test(name) ? '' : name;
 }
+
+export function paidByPayer(rows: Expense[]) {
+  const groups = new Map<string, Expense[]>();
+  for (const row of rows) {
+    if (row.deleted_at || row.direction !== '지출' || row.status !== '결제 완료' || row.amount === null) continue;
+    const name = payerName(row.payer);
+    const group = groups.get(name);
+    if (group) group.push(row);
+    else groups.set(name, [row]);
+  }
+  return [...groups].sort(([a], [b]) => Number(!a) - Number(!b) || a.localeCompare(b, 'ko'))
+    .map(([name, items]) => {
+      const { KRW, USD } = expenseTotals(items);
+      return { name, items, krw: KRW.paid, usd: USD.paid, posted: postedTotals(items) };
+    });
+}
+
 export function money(value: number, currency: 'KRW' | 'USD') {
   return new Intl.NumberFormat('ko-KR', { style: 'currency', currency, maximumFractionDigits: currency === 'KRW' ? 0 : 2 }).format(value);
 }
